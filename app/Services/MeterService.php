@@ -987,8 +987,14 @@ $arrearsForBreakdown = round(max($remainingUnpaid, 0), 2);
         $appliedDiscounts = [];
         $totalDiscount = 0;
         $accountDiscountType = $concessionaire->discount_type ?? null;
+        $accountDiscount = Discount::where('account_no', $payload['account_no'])->first();
+        $readingDate = $payload['date'] ?? now();
 
-        if ($accountDiscountType == 1) {
+        if (
+            $accountDiscountType == 1
+            && $accountDiscount
+            && Discount::isActiveOn($accountDiscount->effective_date, $accountDiscount->expired_date, $readingDate)
+        ) {
             $seniorDiscount = PaymentDiscount::where('eligible', 'senior')->first();
             if ($seniorDiscount) {
                 $baseAmount = $basic_charge;
@@ -1380,7 +1386,12 @@ $arrearsForBreakdown = round(max($remainingUnpaid, 0), 2);
             $ruling = DB::table('global_ruling')->first();
             $consumptionLimit = $ruling->snr_dc_rule ?? 0;
 
-            if ($discountRecord && $discountRecord->discount_type_id == 1 && $consumption <= $consumptionLimit) {
+            if (
+                $discountRecord
+                && $discountRecord->discount_type_id == 1
+                && Discount::isActiveOn($discountRecord->effective_date, $discountRecord->expired_date, $payload['date'] ?? now())
+                && $consumption <= $consumptionLimit
+            ) {
                 $seniorDiscount = PaymentDiscount::where('eligible', 'senior')->first();
                 if ($seniorDiscount) {
                     $baseAmount = $seniorDiscount->percentage_of === 'basic_charge' ? $basicCharge : $baseAmountBeforePenalty;
