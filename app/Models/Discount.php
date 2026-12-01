@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 
 class Discount extends Model
@@ -23,6 +24,14 @@ class Discount extends Model
     public function type()
     {
         return $this->belongsTo(DiscountType::class, 'discount_type_id');
+    }
+
+    public static function isActiveOn(mixed $effectiveDate, mixed $expiredDate, mixed $readingDate): bool
+    {
+        $readingDate = Carbon::parse($readingDate)->startOfDay();
+
+        return (!$effectiveDate || $readingDate->gte(Carbon::parse($effectiveDate)->startOfDay()))
+            && (!$expiredDate || $readingDate->lte(Carbon::parse($expiredDate)->startOfDay()));
     }
 
 }
