@@ -866,7 +866,11 @@ class ReadingController extends Controller
         if ($discountRecord && $discountRecord->discount_type_id) {
 
             // Only apply senior discount if consumption <= snr_dc_rule
-            if ($discountRecord->discount_type_id == 1 && $consumption <= $consumptionLimit) {
+            if (
+                $discountRecord->discount_type_id == 1
+                && Discount::isActiveOn($discountRecord->effective_date, $discountRecord->expired_date, $date)
+                && $consumption <= $consumptionLimit
+            ) {
                 $seniorDiscount = PaymentDiscount::where('eligible', 'senior')->first();
 
                 if ($seniorDiscount) {
