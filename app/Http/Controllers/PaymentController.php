@@ -997,7 +997,7 @@ class PaymentController extends Controller
                 ->update([
                     'isPaid'        => 1,
                     'isPartial'     => 0,
-                    'amount_paid'   => $paymentAmount,
+                    'amount_paid'   => DB::raw('amount'),
                     'date_paid'     => now(),
                     'payment_method'=> 'cash',
                     'paid_by_reference_no' => $currentBill->reference_no,

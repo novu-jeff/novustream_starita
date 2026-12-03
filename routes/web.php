@@ -342,6 +342,8 @@ Route::middleware('auth:admins')->prefix('admin')->group(function () {
 
         Route::get('/', [ReadingAdjustmentController::class, 'index'])->name('index');
         Route::post('/create-initial', [ReadingAdjustmentController::class, 'createInitial'])->name('create-initial');
+        Route::delete('/deletion-history/selected', [ReadingAdjustmentController::class, 'deleteSelectedDeletionHistory'])->name('deletion-history.delete-selected');
+        Route::delete('/adjustment-history/selected', [ReadingAdjustmentController::class, 'deleteSelectedAdjustments'])->name('adjustment-history.delete-selected');
         Route::get('/{id}/edit', [ReadingAdjustmentController::class, 'edit'])->name('edit');
         Route::put('/{id}', [ReadingAdjustmentController::class, 'update'])->name('update');
         Route::delete('/{id}', [ReadingAdjustmentController::class, 'destroy'])->name('destroy');
@@ -352,6 +354,8 @@ Route::middleware('auth:admins')->prefix('admin')->group(function () {
         ->group(function () {
 
         Route::get('/', [BillingAdjustmentController::class, 'index'])->name('index');
+        Route::delete('/deletion-history/selected', [BillingAdjustmentController::class, 'deleteSelectedDeletionHistory'])->name('deletion-history.delete-selected');
+        Route::delete('/adjustment-history/selected', [BillingAdjustmentController::class, 'deleteSelectedAdjustments'])->name('adjustment-history.delete-selected');
         Route::put('/{id}', [BillingAdjustmentController::class, 'update'])->name('update');
         Route::delete('/{id}', [BillingAdjustmentController::class, 'destroy'])->name('destroy');
     });

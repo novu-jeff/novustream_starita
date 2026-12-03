@@ -287,15 +287,52 @@
 </div>
 
 <div class="modal fade" id="billHistoryModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
 
             <div class="modal-header">
                 <h5 class="modal-title">Bill Adjustment History</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <form id="deleteSelectedBillAdjustmentsForm" method="POST" action="{{ route('admins.billing-adjustments.adjustment-history.delete-selected') }}">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="bill_adjustments_open" value="1">
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                        <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                        <input type="hidden" name="bill_adjustment_search" value="{{ request('bill_adjustment_search') }}">
+                        <input type="hidden" name="bill_adjustment_date" value="{{ request('bill_adjustment_date') }}">
+                        <button type="button" id="toggleBillAdjustmentsSelection" class="btn btn-outline-danger btn-sm" title="Select bill adjustments to delete" aria-label="Select bill adjustments to delete">
+                            <i class="bx bx-trash" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
             </div>
 
             <div class="modal-body">
+                <form method="GET" action="{{ route('admins.billing-adjustments.index') }}" class="row g-2 align-items-end mb-3">
+                    <input type="hidden" name="bill_adjustments_open" value="1">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                    <div class="col-md-7">
+                        <label for="billAdjustmentSearch" class="form-label">Account No. or Name</label>
+                        <input id="billAdjustmentSearch" type="search" name="bill_adjustment_search" value="{{ request('bill_adjustment_search') }}" class="form-control" placeholder="Search account or name">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="billAdjustmentDate" class="form-label">Created Date</label>
+                        <input id="billAdjustmentDate" type="date" name="bill_adjustment_date" value="{{ request('bill_adjustment_date') }}" class="form-control">
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                        <a href="{{ route('admins.billing-adjustments.index', ['bill_adjustments_open' => 1, 'search' => request('search'), 'month' => request('month', $month ?? '')]) }}" class="btn btn-outline-secondary btn-sm">Clear filters</a>
+                    </div>
+                </form>
+                <div id="billAdjustmentsSelectAllToolbar" class="d-none mb-2">
+                    <label for="selectAllBillAdjustments" class="d-inline-flex align-items-center gap-2 small text-muted mb-0">
+                        <input type="checkbox" class="form-check-input m-0" id="selectAllBillAdjustments" aria-label="Select all bill adjustments on this page">
+                        <span>Select all on this page</span>
+                    </label>
+                </div>
 
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover table-sm">
@@ -316,6 +353,9 @@
                             @endphp
 
                             <tr class="table-secondary adjustment-header" style="cursor: pointer;" data-adjustment-id="{{ $a->id }}">
+                                <td class="bill-adjustment-selection-column d-none text-center" style="width: 42px; min-width: 42px;">
+                                    <input type="checkbox" class="form-check-input bill-adjustment-row-checkbox m-0" name="selected_ids[]" value="{{ $a->id }}" form="deleteSelectedBillAdjustmentsForm" aria-label="Select bill adjustment for {{ $a->account_no }}">
+                                </td>
                                 <td colspan="7">
                                     <span class="toggle-icon">▼</span>
                                     <strong>{{ $a->created_at }}</strong> |
@@ -336,6 +376,7 @@
 
                                 @if($oldVal != $newVal)
                                     <tr class="adjustment-detail" data-adjustment-id="{{ $a->id }}" style="display: none;">
+                                        <td class="bill-adjustment-selection-column d-none"></td>
                                         <td></td>
                                         <td colspan="2"><strong>{{ $key }}</strong></td>
 
@@ -355,7 +396,7 @@
 
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted">
+                                <td colspan="8" class="text-center text-muted">
                                     No adjustment history found
                                 </td>
                             </tr>
@@ -365,6 +406,11 @@
                     </table>
                 </div>
 
+                <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                    <small class="text-muted">Showing {{ $billAdjustments->firstItem() ?? 0 }}–{{ $billAdjustments->lastItem() ?? 0 }} of {{ $billAdjustments->total() }} entries</small>
+                    {{ $billAdjustments->appends(['bill_adjustments_open' => 1])->links() }}
+                </div>
+
             </div>
 
         </div>
@@ -372,17 +418,55 @@
 </div>
 
 <div class="modal fade" id="deletedBillHistoryModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Deleted Bill History</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <form id="deleteSelectedBillHistoryForm" method="POST" action="{{ route('admins.billing-adjustments.deletion-history.delete-selected') }}">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="bill_history_open" value="1">
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                        <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                        <input type="hidden" name="bill_history_search" value="{{ request('bill_history_search') }}">
+                        <input type="hidden" name="bill_history_deleted_date" value="{{ request('bill_history_deleted_date') }}">
+                        <button type="button" id="toggleBillHistorySelection" class="btn btn-outline-danger btn-sm" title="Select bill history records to delete" aria-label="Select bill history records to delete">
+                            <i class="bx bx-trash" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
             </div>
             <div class="modal-body">
+                <form method="GET" action="{{ route('admins.billing-adjustments.index') }}" class="row g-2 align-items-end mb-3">
+                    <input type="hidden" name="bill_history_open" value="1">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                    <div class="col-md-8">
+                        <label for="billHistorySearch" class="form-label">Account No. or Name</label>
+                        <input id="billHistorySearch" type="search" name="bill_history_search" value="{{ request('bill_history_search') }}" class="form-control" placeholder="Search account or name">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="billHistoryDeletedDate" class="form-label">Deletion Date</label>
+                        <input id="billHistoryDeletedDate" type="date" name="bill_history_deleted_date" value="{{ request('bill_history_deleted_date') }}" class="form-control">
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                        <a href="{{ route('admins.billing-adjustments.index', ['bill_history_open' => 1, 'search' => request('search'), 'month' => request('month', $month ?? '')]) }}" class="btn btn-outline-secondary btn-sm">Clear filters</a>
+                    </div>
+                </form>
+                <div id="billHistorySelectAllToolbar" class="d-none mb-2">
+                    <label for="selectAllBillHistory" class="d-inline-flex align-items-center gap-2 small text-muted mb-0">
+                        <input type="checkbox" class="form-check-input m-0" id="selectAllBillHistory" aria-label="Select all bill history on this page">
+                        <span>Select all on this page</span>
+                    </label>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
                         <thead class="table-light">
                             <tr>
+                                <th class="bill-history-selection-column d-none" style="width: 42px; min-width: 42px;"></th>
                                 <th>Date</th>
                                 <th>Reference No.</th>
                                 <th>Account No.</th>
@@ -394,6 +478,7 @@
                         <tbody>
                             @forelse($deletionHistories as $deleted)
                                 <tr>
+                                    <td class="bill-history-selection-column d-none text-center" style="width: 42px; min-width: 42px;"><input type="checkbox" class="form-check-input bill-history-row-checkbox m-0" name="selected_ids[]" value="{{ $deleted->id }}" form="deleteSelectedBillHistoryForm" aria-label="Select bill deletion history for {{ $deleted->account_no ?? 'unknown account' }}"></td>
                                     <td>{{ $deleted->bill_date ?? '-' }}</td>
                                     <td>{{ $deleted->reference_no }}</td>
                                     <td>{{ $deleted->account_no ?? '-' }}</td>
@@ -402,10 +487,14 @@
                                     <td>{{ $deleted->reason }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="6" class="text-center text-muted">No deleted bills found.</td></tr>
+                                <tr><td colspan="7" class="text-center text-muted">No deleted bills found.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                    <small class="text-muted">Showing {{ $deletionHistories->firstItem() ?? 0 }}–{{ $deletionHistories->lastItem() ?? 0 }} of {{ $deletionHistories->total() }} entries</small>
+                    {{ $deletionHistories->appends(['bill_history_open' => 1])->links() }}
                 </div>
             </div>
         </div>
@@ -413,6 +502,164 @@
 </div>
 
 <script>
+const billAdjustmentCheckboxes = Array.from(document.querySelectorAll('.bill-adjustment-row-checkbox'));
+const deleteSelectedBillAdjustmentsForm = document.getElementById('deleteSelectedBillAdjustmentsForm');
+const selectAllBillAdjustments = document.getElementById('selectAllBillAdjustments');
+const toggleBillAdjustmentsSelection = document.getElementById('toggleBillAdjustmentsSelection');
+const billAdjustmentSelectionColumns = document.querySelectorAll('.bill-adjustment-selection-column');
+const billAdjustmentsSelectAllToolbar = document.getElementById('billAdjustmentsSelectAllToolbar');
+let billAdjustmentsSelectionMode = false;
+
+function updateBillAdjustmentsSelection() {
+    const selectedCount = billAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+    selectAllBillAdjustments.checked = billAdjustmentCheckboxes.length > 0 && selectedCount === billAdjustmentCheckboxes.length;
+    selectAllBillAdjustments.indeterminate = selectedCount > 0 && selectedCount < billAdjustmentCheckboxes.length;
+    toggleBillAdjustmentsSelection.title = selectedCount > 0
+        ? 'Click again to delete selected bill adjustments'
+        : (billAdjustmentsSelectionMode ? 'Cancel bill adjustment selection' : 'Select bill adjustments to delete');
+}
+
+toggleBillAdjustmentsSelection.addEventListener('click', function () {
+    const selectedCount = billAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    if (!billAdjustmentsSelectionMode) {
+        billAdjustmentsSelectionMode = true;
+        billAdjustmentsSelectAllToolbar.classList.remove('d-none');
+        billAdjustmentSelectionColumns.forEach(function (column) { column.classList.remove('d-none'); });
+        updateBillAdjustmentsSelection();
+        return;
+    }
+
+    if (selectedCount > 0) {
+        deleteSelectedBillAdjustmentsForm.requestSubmit();
+        return;
+    }
+
+    billAdjustmentsSelectionMode = false;
+    billAdjustmentsSelectAllToolbar.classList.add('d-none');
+    billAdjustmentCheckboxes.forEach(function (checkbox) { checkbox.checked = false; });
+    billAdjustmentSelectionColumns.forEach(function (column) { column.classList.add('d-none'); });
+    selectAllBillAdjustments.checked = false;
+    selectAllBillAdjustments.indeterminate = false;
+    updateBillAdjustmentsSelection();
+});
+
+selectAllBillAdjustments.addEventListener('change', function () {
+    billAdjustmentCheckboxes.forEach(function (checkbox) { checkbox.checked = this.checked; }, this);
+    updateBillAdjustmentsSelection();
+});
+
+billAdjustmentCheckboxes.forEach(function (checkbox) {
+    checkbox.addEventListener('change', updateBillAdjustmentsSelection);
+});
+
+deleteSelectedBillAdjustmentsForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const form = this;
+    const selectedCount = billAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    Swal.fire({
+        title: 'Delete selected bill adjustments?',
+        text: 'Permanently delete ' + selectedCount + ' selected adjustment record(s)? The bills themselves will not be deleted.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Delete selected',
+        confirmButtonColor: '#dc3545',
+    }).then(function (result) {
+        if (result.isConfirmed) HTMLFormElement.prototype.submit.call(form);
+    });
+});
+
+@if(request()->boolean('bill_adjustments_open'))
+const openBillAdjustmentsModal = function () {
+    new bootstrap.Modal(document.getElementById('billHistoryModal')).show();
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', openBillAdjustmentsModal, { once: true });
+} else {
+    openBillAdjustmentsModal();
+}
+@endif
+
+const billHistoryCheckboxes = Array.from(document.querySelectorAll('.bill-history-row-checkbox'));
+const deleteSelectedBillHistoryForm = document.getElementById('deleteSelectedBillHistoryForm');
+const selectAllBillHistory = document.getElementById('selectAllBillHistory');
+const toggleBillHistorySelection = document.getElementById('toggleBillHistorySelection');
+const billHistorySelectionColumns = document.querySelectorAll('.bill-history-selection-column');
+const billHistorySelectAllToolbar = document.getElementById('billHistorySelectAllToolbar');
+let billHistorySelectionMode = false;
+
+function updateBillHistorySelection() {
+    const selectedCount = billHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+    selectAllBillHistory.checked = billHistoryCheckboxes.length > 0 && selectedCount === billHistoryCheckboxes.length;
+    selectAllBillHistory.indeterminate = selectedCount > 0 && selectedCount < billHistoryCheckboxes.length;
+    toggleBillHistorySelection.title = selectedCount > 0
+        ? 'Click again to delete selected bill history records'
+        : (billHistorySelectionMode ? 'Cancel bill history selection' : 'Select bill history records to delete');
+}
+
+toggleBillHistorySelection.addEventListener('click', function () {
+    const selectedCount = billHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    if (!billHistorySelectionMode) {
+        billHistorySelectionMode = true;
+        billHistorySelectAllToolbar.classList.remove('d-none');
+        billHistorySelectionColumns.forEach(function (column) { column.classList.remove('d-none'); });
+        updateBillHistorySelection();
+        return;
+    }
+
+    if (selectedCount > 0) {
+        deleteSelectedBillHistoryForm.requestSubmit();
+        return;
+    }
+
+    billHistorySelectionMode = false;
+    billHistorySelectAllToolbar.classList.add('d-none');
+    billHistoryCheckboxes.forEach(function (checkbox) { checkbox.checked = false; });
+    billHistorySelectionColumns.forEach(function (column) { column.classList.add('d-none'); });
+    selectAllBillHistory.checked = false;
+    selectAllBillHistory.indeterminate = false;
+    updateBillHistorySelection();
+});
+
+selectAllBillHistory.addEventListener('change', function () {
+    billHistoryCheckboxes.forEach(function (checkbox) { checkbox.checked = this.checked; }, this);
+    updateBillHistorySelection();
+});
+
+billHistoryCheckboxes.forEach(function (checkbox) {
+    checkbox.addEventListener('change', updateBillHistorySelection);
+});
+
+deleteSelectedBillHistoryForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const form = this;
+    const selectedCount = billHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    Swal.fire({
+        title: 'Delete selected bill history?',
+        text: 'Permanently delete ' + selectedCount + ' selected record(s)? This cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Delete selected',
+        confirmButtonColor: '#dc3545',
+    }).then(function (result) {
+        if (result.isConfirmed) HTMLFormElement.prototype.submit.call(form);
+    });
+});
+
+@if(request()->boolean('bill_history_open'))
+const openBillHistoryModal = function () {
+    new bootstrap.Modal(document.getElementById('deletedBillHistoryModal')).show();
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', openBillHistoryModal, { once: true });
+} else {
+    openBillHistoryModal();
+}
+@endif
+
 const round2 = (value) => Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
 const formatMoney = (value) => round2(value).toFixed(2);
 

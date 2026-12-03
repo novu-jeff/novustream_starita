@@ -43,6 +43,7 @@ class ReportsController extends Controller
             'List of Inactive',
             'Book Summary Report',
             'Monthly Billing Matrix Report',
+            'Reference Online Payments',
         ];
 
         $zones = ConcessionerAccount::select('zone')
@@ -60,6 +61,7 @@ class ReportsController extends Controller
                 'Paid Bills',
                 'Book Summary Report',
                 'Monthly Billing Matrix Report',
+                'Reference Online Payments',
             ],
             'Accounts & Concessionaires' => [
                 'List of Disconnected Con.',
@@ -3344,6 +3346,43 @@ class ReportsController extends Controller
                     'type' => 'formatted',
                     'spreadsheet' => $spreadsheet
                 ];
+
+                break;
+
+                case 'Reference Online Payments':
+
+                $query = Bill::query()
+                    ->with(['reading.concessionaire.user'])
+                    ->whereNotNull('amount_paid')
+                    ->where('payment_method', 'online')
+                    ->whereNotNull('novupay_ref_code')
+                    ->when($zone !== 'all', function ($q) use ($zone) {
+                        $q->whereHas('reading', function ($q2) use ($zone) {
+                            $q2->where('zone', $zone);
+                        });
+                    })
+                    ->when($startDate, function ($q) use ($startDate) {
+                        $q->whereDate('date_paid', '>=', $startDate);
+                    })
+                    ->when($endDate, function ($q) use ($endDate) {
+                        $q->whereDate('date_paid', '<=', $endDate);
+                    })
+                    ->orderBy('date_paid', 'asc')
+                    ->get();
+
+                $rows = [];
+
+                foreach ($query as $bill) {
+                    $reading = $bill->reading;
+
+                    $rows[] = [
+                        'Novupay Reference No'      => $bill->novupay_ref_code ?? 'N/A',
+                        'AMOUNT PAID'               => $bill->novupay_amount,
+                        'TRANSACTION DATE'          => $bill->date_paid ? Carbon::parse($bill->date_paid)->format('Y-m-d H:i:s') : 'N/A',
+                    ];
+                }
+
+                $result[$report] = $rows;
 
                 break;
 

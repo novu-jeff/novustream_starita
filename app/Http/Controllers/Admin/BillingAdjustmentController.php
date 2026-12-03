@@ -13,6 +13,13 @@ class BillingAdjustmentController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate([
+            'bill_history_search' => ['nullable', 'string', 'max:255'],
+            'bill_history_deleted_date' => ['nullable', 'date_format:Y-m-d'],
+            'bill_adjustment_search' => ['nullable', 'string', 'max:255'],
+            'bill_adjustment_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
         $query = Bill::query()
             ->leftJoin('readings', 'bill.reading_id', '=', 'readings.id')
             ->leftJoin('concessioner_accounts as ca', 'readings.account_no', '=', 'ca.account_no')
@@ -45,7 +52,7 @@ class BillingAdjustmentController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $billAdjustments = DB::table('bill_adjustments as ba')
+        $billAdjustmentQuery = DB::table('bill_adjustments as ba')
             ->leftJoin('bill as b', 'ba.bill_id', '=', 'b.id')
             ->leftJoin('readings', 'b.reading_id', '=', 'readings.id')
             ->leftJoin('concessioner_accounts as ca', 'readings.account_no', '=', 'ca.account_no')
@@ -55,15 +62,43 @@ class BillingAdjustmentController extends Controller
                 'b.reference_no',
                 'readings.account_no',
                 'users.name as concessioner_name'
-            )
-            ->orderByDesc('ba.created_at')
-            ->limit(200)
-            ->get();
+            );
 
-        $deletionHistories = DB::table('bill_deletion_histories')
+        if ($request->filled('bill_adjustment_search')) {
+            $search = trim($request->input('bill_adjustment_search'));
+            $billAdjustmentQuery->where(function ($query) use ($search) {
+                $query->where('readings.account_no', 'like', '%' . $search . '%')
+                    ->orWhere('users.name', 'like', '%' . $search . '%');
+            });
+        }
+
+        if ($request->filled('bill_adjustment_date')) {
+            $billAdjustmentQuery->whereDate('ba.created_at', $request->input('bill_adjustment_date'));
+        }
+
+        $billAdjustments = $billAdjustmentQuery
+            ->orderByDesc('ba.created_at')
+            ->paginate(10, ['*'], 'bill_adjustment_page')
+            ->withQueryString();
+
+        $deletionHistoryQuery = DB::table('bill_deletion_histories');
+
+        if ($request->filled('bill_history_search')) {
+            $search = trim($request->input('bill_history_search'));
+            $deletionHistoryQuery->where(function ($query) use ($search) {
+                $query->where('account_no', 'like', '%' . $search . '%')
+                    ->orWhere('name', 'like', '%' . $search . '%');
+            });
+        }
+
+        if ($request->filled('bill_history_deleted_date')) {
+            $deletionHistoryQuery->whereDate('created_at', $request->input('bill_history_deleted_date'));
+        }
+
+        $deletionHistories = $deletionHistoryQuery
             ->orderByDesc('created_at')
-            ->limit(200)
-            ->get();
+            ->paginate(10, ['*'], 'bill_history_page')
+            ->withQueryString();
 
         return view('admins.billing-adjustments.index', compact(
             'bills',
@@ -238,5 +273,39 @@ class BillingAdjustmentController extends Controller
         });
 
         return back()->with('success', 'Bill was deleted successfully.');
+    }
+
+    public function deleteSelectedDeletionHistory(Request $request)
+    {
+        $payload = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['required', 'integer', 'distinct', 'exists:bill_deletion_histories,id'],
+        ]);
+
+        DB::table('bill_deletion_histories')->whereIn('id', $payload['selected_ids'])->delete();
+
+        return redirect()
+            ->route('admins.billing-adjustments.index', array_merge(
+                $request->only(['search', 'month', 'bill_history_search', 'bill_history_deleted_date']),
+                ['bill_history_open' => 1]
+            ))
+            ->with('success', count($payload['selected_ids']) . ' bill deletion history record(s) permanently deleted.');
+    }
+
+    public function deleteSelectedAdjustments(Request $request)
+    {
+        $payload = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['required', 'integer', 'distinct', 'exists:bill_adjustments,id'],
+        ]);
+
+        DB::table('bill_adjustments')->whereIn('id', $payload['selected_ids'])->delete();
+
+        return redirect()
+            ->route('admins.billing-adjustments.index', array_merge(
+                $request->only(['search', 'month', 'bill_adjustment_search', 'bill_adjustment_date']),
+                ['bill_adjustments_open' => 1]
+            ))
+            ->with('success', count($payload['selected_ids']) . ' bill adjustment history record(s) deleted.');
     }
 }

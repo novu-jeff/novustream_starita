@@ -290,21 +290,59 @@
 </div>
 
 <div class="modal fade" id="globalHistoryModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
 
             <div class="modal-header">
                 <h5 class="modal-title">All Reading Adjustments</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <form id="deleteSelectedReadingAdjustmentsForm" method="POST" action="{{ route('admins.reading-adjustments.adjustment-history.delete-selected') }}">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="reading_adjustments_open" value="1">
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                        <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                        <input type="hidden" name="reading_adjustment_search" value="{{ request('reading_adjustment_search') }}">
+                        <input type="hidden" name="reading_adjustment_date" value="{{ request('reading_adjustment_date') }}">
+                        <button type="button" id="toggleReadingAdjustmentsSelection" class="btn btn-outline-danger btn-sm" title="Select reading adjustments to delete" aria-label="Select reading adjustments to delete">
+                            <i class="bx bx-trash" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
             </div>
 
             <div class="modal-body">
+                <form method="GET" action="{{ route('admins.reading-adjustments.index') }}" class="row g-2 align-items-end mb-3">
+                    <input type="hidden" name="reading_adjustments_open" value="1">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                    <div class="col-md-7">
+                        <label for="readingAdjustmentSearch" class="form-label">Account No. or Name</label>
+                        <input id="readingAdjustmentSearch" type="search" name="reading_adjustment_search" value="{{ request('reading_adjustment_search') }}" class="form-control" placeholder="Search account or name">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="readingAdjustmentDate" class="form-label">Created Date</label>
+                        <input id="readingAdjustmentDate" type="date" name="reading_adjustment_date" value="{{ request('reading_adjustment_date') }}" class="form-control">
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                        <a href="{{ route('admins.reading-adjustments.index', ['reading_adjustments_open' => 1, 'search' => request('search'), 'month' => request('month', $month ?? '')]) }}" class="btn btn-outline-secondary btn-sm">Clear filters</a>
+                    </div>
+                </form>
+                <div id="readingAdjustmentsSelectAllToolbar" class="d-none mb-2">
+                    <label for="selectAllReadingAdjustments" class="d-inline-flex align-items-center gap-2 small text-muted mb-0">
+                        <input type="checkbox" class="form-check-input m-0" id="selectAllReadingAdjustments" aria-label="Select all reading adjustments on this page">
+                        <span>Select all on this page</span>
+                    </label>
+                </div>
 
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover table-sm">
 
                         <thead class="table-light">
                             <tr>
+                                <th class="reading-adjustment-selection-column d-none" style="width: 42px; min-width: 42px;"></th>
                                 <th>Date</th>
                                 <th>Account</th>
                                 <th>Name</th>
@@ -317,6 +355,7 @@
                         <tbody>
                             @forelse($allAdjustments as $a)
                                 <tr>
+                                    <td class="reading-adjustment-selection-column d-none text-center" style="width: 42px; min-width: 42px;"><input type="checkbox" class="form-check-input reading-adjustment-row-checkbox m-0" name="selected_ids[]" value="{{ $a->id }}" form="deleteSelectedReadingAdjustmentsForm" aria-label="Select reading adjustment for {{ $a->account_no }}"></td>
                                     <td>{{ $a->created_at }}</td>
                                     <td>{{ $a->account_no }}</td>
                                     <td>{{ $a->concessioner_name ?? '-' }}</td>
@@ -341,7 +380,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted">
+                                    <td colspan="7" class="text-center text-muted">
                                         No adjustment records
                                     </td>
                                 </tr>
@@ -351,6 +390,11 @@
                     </table>
                 </div>
 
+                <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                    <small class="text-muted">Showing {{ $allAdjustments->firstItem() ?? 0 }}–{{ $allAdjustments->lastItem() ?? 0 }} of {{ $allAdjustments->total() }} entries</small>
+                    {{ $allAdjustments->appends(['reading_adjustments_open' => 1])->links() }}
+                </div>
+
             </div>
 
         </div>
@@ -358,17 +402,55 @@
 </div>
 
 <div class="modal fade" id="deletedReadingHistoryModal" tabindex="-1">
-    <div class="modal-dialog modal-xl">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Deleted Reading History</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div class="d-flex align-items-center gap-2 ms-auto">
+                    <form id="deleteSelectedReadingHistoryForm" method="POST" action="{{ route('admins.reading-adjustments.deletion-history.delete-selected') }}">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="reading_history_open" value="1">
+                        <input type="hidden" name="search" value="{{ request('search') }}">
+                        <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                        <input type="hidden" name="reading_history_search" value="{{ request('reading_history_search') }}">
+                        <input type="hidden" name="reading_history_deleted_date" value="{{ request('reading_history_deleted_date') }}">
+                        <button type="button" id="toggleReadingHistorySelection" class="btn btn-outline-danger btn-sm" title="Select reading history records to delete" aria-label="Select reading history records to delete">
+                            <i class="bx bx-trash" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
             </div>
             <div class="modal-body">
+                <form method="GET" action="{{ route('admins.reading-adjustments.index') }}" class="row g-2 align-items-end mb-3">
+                    <input type="hidden" name="reading_history_open" value="1">
+                    <input type="hidden" name="search" value="{{ request('search') }}">
+                    <input type="hidden" name="month" value="{{ request('month', $month ?? '') }}">
+                    <div class="col-md-8">
+                        <label for="readingHistorySearch" class="form-label">Account No. or Name</label>
+                        <input id="readingHistorySearch" type="search" name="reading_history_search" value="{{ request('reading_history_search') }}" class="form-control" placeholder="Search account or name">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="readingHistoryDeletedDate" class="form-label">Deletion Date</label>
+                        <input id="readingHistoryDeletedDate" type="date" name="reading_history_deleted_date" value="{{ request('reading_history_deleted_date') }}" class="form-control">
+                    </div>
+                    <div class="col-12 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+                        <a href="{{ route('admins.reading-adjustments.index', ['reading_history_open' => 1, 'search' => request('search'), 'month' => request('month', $month ?? '')]) }}" class="btn btn-outline-secondary btn-sm">Clear filters</a>
+                    </div>
+                </form>
+                <div id="readingHistorySelectAllToolbar" class="d-none mb-2">
+                    <label for="selectAllReadingHistory" class="d-inline-flex align-items-center gap-2 small text-muted mb-0">
+                        <input type="checkbox" class="form-check-input m-0" id="selectAllReadingHistory" aria-label="Select all reading history on this page">
+                        <span>Select all on this page</span>
+                    </label>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover">
                         <thead class="table-light">
                             <tr>
+                                <th class="reading-history-selection-column d-none" style="width: 42px; min-width: 42px;"></th>
                                 <th>Date</th>
                                 <th>Account No.</th>
                                 <th>Name</th>
@@ -379,6 +461,7 @@
                         <tbody>
                             @forelse($deletionHistories as $deleted)
                                 <tr>
+                                    <td class="reading-history-selection-column d-none text-center" style="width: 42px; min-width: 42px;"><input type="checkbox" class="form-check-input reading-history-row-checkbox m-0" name="selected_ids[]" value="{{ $deleted->id }}" form="deleteSelectedReadingHistoryForm" aria-label="Select reading deletion history for {{ $deleted->account_no }}"></td>
                                     <td>{{ $deleted->reading_date ?? '-' }}</td>
                                     <td>{{ $deleted->account_no }}</td>
                                     <td>{{ $deleted->name ?? '-' }}</td>
@@ -386,10 +469,14 @@
                                     <td>{{ $deleted->reason }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="text-center text-muted">No deleted readings found.</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted">No deleted readings found.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                    <small class="text-muted">Showing {{ $deletionHistories->firstItem() ?? 0 }}–{{ $deletionHistories->lastItem() ?? 0 }} of {{ $deletionHistories->total() }} entries</small>
+                    {{ $deletionHistories->appends(['reading_history_open' => 1])->links() }}
                 </div>
             </div>
         </div>
@@ -398,6 +485,163 @@
 
 {{-- SCRIPT --}}
 <script>
+const readingAdjustmentCheckboxes = Array.from(document.querySelectorAll('.reading-adjustment-row-checkbox'));
+const deleteSelectedReadingAdjustmentsForm = document.getElementById('deleteSelectedReadingAdjustmentsForm');
+const selectAllReadingAdjustments = document.getElementById('selectAllReadingAdjustments');
+const toggleReadingAdjustmentsSelection = document.getElementById('toggleReadingAdjustmentsSelection');
+const readingAdjustmentSelectionColumns = document.querySelectorAll('.reading-adjustment-selection-column');
+const readingAdjustmentsSelectAllToolbar = document.getElementById('readingAdjustmentsSelectAllToolbar');
+let readingAdjustmentsSelectionMode = false;
+
+function updateReadingAdjustmentsSelection() {
+    const selectedCount = readingAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+    selectAllReadingAdjustments.checked = readingAdjustmentCheckboxes.length > 0 && selectedCount === readingAdjustmentCheckboxes.length;
+    selectAllReadingAdjustments.indeterminate = selectedCount > 0 && selectedCount < readingAdjustmentCheckboxes.length;
+    toggleReadingAdjustmentsSelection.title = selectedCount > 0
+        ? 'Click again to delete selected reading adjustments'
+        : (readingAdjustmentsSelectionMode ? 'Cancel reading adjustment selection' : 'Select reading adjustments to delete');
+}
+
+toggleReadingAdjustmentsSelection.addEventListener('click', function () {
+    const selectedCount = readingAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    if (!readingAdjustmentsSelectionMode) {
+        readingAdjustmentsSelectionMode = true;
+        readingAdjustmentsSelectAllToolbar.classList.remove('d-none');
+        readingAdjustmentSelectionColumns.forEach(function (column) { column.classList.remove('d-none'); });
+        updateReadingAdjustmentsSelection();
+        return;
+    }
+
+    if (selectedCount > 0) {
+        deleteSelectedReadingAdjustmentsForm.requestSubmit();
+        return;
+    }
+
+    readingAdjustmentsSelectionMode = false;
+    readingAdjustmentsSelectAllToolbar.classList.add('d-none');
+    readingAdjustmentCheckboxes.forEach(function (checkbox) { checkbox.checked = false; });
+    readingAdjustmentSelectionColumns.forEach(function (column) { column.classList.add('d-none'); });
+    selectAllReadingAdjustments.checked = false;
+    selectAllReadingAdjustments.indeterminate = false;
+    updateReadingAdjustmentsSelection();
+});
+
+selectAllReadingAdjustments.addEventListener('change', function () {
+    readingAdjustmentCheckboxes.forEach(function (checkbox) { checkbox.checked = this.checked; }, this);
+    updateReadingAdjustmentsSelection();
+});
+
+readingAdjustmentCheckboxes.forEach(function (checkbox) {
+    checkbox.addEventListener('change', updateReadingAdjustmentsSelection);
+});
+
+deleteSelectedReadingAdjustmentsForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const form = this;
+    const selectedCount = readingAdjustmentCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    Swal.fire({
+        title: 'Delete selected reading adjustments?',
+        text: 'Permanently delete ' + selectedCount + ' selected adjustment record(s)? The readings themselves will not be deleted.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Delete selected',
+        confirmButtonColor: '#dc3545',
+    }).then(function (result) {
+        if (result.isConfirmed) HTMLFormElement.prototype.submit.call(form);
+    });
+});
+
+@if(request()->boolean('reading_adjustments_open'))
+const openReadingAdjustmentsModal = function () {
+    new bootstrap.Modal(document.getElementById('globalHistoryModal')).show();
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', openReadingAdjustmentsModal, { once: true });
+} else {
+    openReadingAdjustmentsModal();
+}
+@endif
+
+const readingHistoryCheckboxes = Array.from(document.querySelectorAll('.reading-history-row-checkbox'));
+const deleteSelectedReadingHistoryForm = document.getElementById('deleteSelectedReadingHistoryForm');
+const selectAllReadingHistory = document.getElementById('selectAllReadingHistory');
+const toggleReadingHistorySelection = document.getElementById('toggleReadingHistorySelection');
+const readingHistorySelectionColumns = document.querySelectorAll('.reading-history-selection-column');
+const readingHistorySelectAllToolbar = document.getElementById('readingHistorySelectAllToolbar');
+let readingHistorySelectionMode = false;
+
+function updateReadingHistorySelection() {
+    const selectedCount = readingHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+    selectAllReadingHistory.checked = readingHistoryCheckboxes.length > 0 && selectedCount === readingHistoryCheckboxes.length;
+    selectAllReadingHistory.indeterminate = selectedCount > 0 && selectedCount < readingHistoryCheckboxes.length;
+    toggleReadingHistorySelection.title = selectedCount > 0
+        ? 'Click again to delete selected reading history records'
+        : (readingHistorySelectionMode ? 'Cancel reading history selection' : 'Select reading history records to delete');
+}
+
+toggleReadingHistorySelection.addEventListener('click', function () {
+    const selectedCount = readingHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    if (!readingHistorySelectionMode) {
+        readingHistorySelectionMode = true;
+        readingHistorySelectAllToolbar.classList.remove('d-none');
+        readingHistorySelectionColumns.forEach(function (column) { column.classList.remove('d-none'); });
+        updateReadingHistorySelection();
+        return;
+    }
+
+    if (selectedCount > 0) {
+        deleteSelectedReadingHistoryForm.requestSubmit();
+        return;
+    }
+
+    readingHistorySelectionMode = false;
+    readingHistorySelectAllToolbar.classList.add('d-none');
+    readingHistoryCheckboxes.forEach(function (checkbox) { checkbox.checked = false; });
+    readingHistorySelectionColumns.forEach(function (column) { column.classList.add('d-none'); });
+    selectAllReadingHistory.checked = false;
+    selectAllReadingHistory.indeterminate = false;
+    updateReadingHistorySelection();
+});
+
+selectAllReadingHistory.addEventListener('change', function () {
+    readingHistoryCheckboxes.forEach(function (checkbox) { checkbox.checked = this.checked; }, this);
+    updateReadingHistorySelection();
+});
+
+readingHistoryCheckboxes.forEach(function (checkbox) {
+    checkbox.addEventListener('change', updateReadingHistorySelection);
+});
+
+deleteSelectedReadingHistoryForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    const form = this;
+    const selectedCount = readingHistoryCheckboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+
+    Swal.fire({
+        title: 'Delete selected reading history?',
+        text: 'Permanently delete ' + selectedCount + ' selected record(s)? This cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Delete selected',
+        confirmButtonColor: '#dc3545',
+    }).then(function (result) {
+        if (result.isConfirmed) HTMLFormElement.prototype.submit.call(form);
+    });
+});
+
+@if(request()->boolean('reading_history_open'))
+const openReadingHistoryModal = function () {
+    new bootstrap.Modal(document.getElementById('deletedReadingHistoryModal')).show();
+};
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', openReadingHistoryModal, { once: true });
+} else {
+    openReadingHistoryModal();
+}
+@endif
 
 document.addEventListener('click', function(e) {
     if (e.target.classList.contains('open-create-reading-modal')) {
