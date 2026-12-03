@@ -649,7 +649,8 @@ class ConcessionaireController extends Controller
                         'account_no'       => $account['account_no'],
                         'id_no'            => $account['sc_id_no'] ?? null,
                         'discount_type_id' => 1,
-                        'effective_date'   => null,
+                        'effective_date'   => now()->toDateString(),
+                        'expired_date'     => now()->endOfYear()->toDateString(),
                         'created_at'       => now(),
                         'updated_at'       => now(),
                     ]);
@@ -1023,6 +1024,7 @@ class ConcessionaireController extends Controller
                         [
                             'id_no'          => $account['sc_id_no'] ?? null,
                             'effective_date' => now(),
+                            'expired_date'   => now()->endOfYear()->toDateString(),
                             'updated_at'     => now(),
                         ]
                     );
