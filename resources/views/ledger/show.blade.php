@@ -143,7 +143,7 @@
                                     </div>
                                 </td>
                                 <td class="text-end">
-                                    <div>{{ number_format($bill->computed_amount, 2) }}</div>
+                                    <div>{{ number_format($bill->computed_amount_display, 2) }}</div>
                                     @if($bill->computed_arrears > 0)
                                         <small class="text-muted d-block" style="font-size: 0.75rem;">
                                             arrears: {{ number_format($bill->computed_arrears, 2) }}
@@ -223,19 +223,21 @@
                                 <td colspan="5" class="text-end fw-bold text-uppercase small">Total Outstanding:</td>
                                 <td class="text-end fw-bold text-danger">{{ number_format($runningBalance, 2) }}</td>
                                 @php
-                                    $unpaidBills = $bills->where('isPaid', 0);
-                                    $totalAdvances = $unpaidBills->sum('advances');
-                                    $hasUnpaid = $unpaidBills->isNotEmpty();
+                                    $latestAdvanceByAccount = [];
+                                    foreach ($bills as $advanceBill) {
+                                        if (!(bool) $advanceBill->isChangeForAdvancePayment) {
+                                            continue;
+                                        }
+                                        $accountNo = optional($advanceBill->reading)->account_no ?: ('bill-'.$advanceBill->id);
+                                        $latestAdvanceByAccount[$accountNo] = (float) ($advanceBill->change ?? 0);
+                                    }
+                                    $totalAdvances = array_sum($latestAdvanceByAccount);
                                 @endphp
-                                @if ($totalAdvances > 0 && $hasUnpaid)
-                                    <td class="text-center fw-bold text-uppercase small">Advances:</td>
-                                    <td class="text-center fw-bold text-primary">
-                                        {{ number_format($totalAdvances, 2) }}
-                                    </td>
-                                @else
-                                    <td></td>
-                                    <td></td>
-                                @endif
+                                <td colspan="2" class="text-center fw-bold">
+                                    <span class="text-uppercase small">Advances:</span>
+                                    <span class="text-primary">{{ number_format($totalAdvances, 2) }}</span>
+                                </td>
+                                <td></td>
                             </tr>
                         </tfoot>
                         @endif

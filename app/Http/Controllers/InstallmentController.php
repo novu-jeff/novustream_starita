@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 use App\Models\Bill;
+use App\Models\BillBreakdown;
 use App\Models\ConcessionerAccount;
 use App\Models\Installment;
 use App\Models\InstallmentAdjustment;
 use App\Models\InstallmentSchedule;
-use App\Models\BillDiscount;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +95,7 @@ class InstallmentController extends Controller
 
             $baseAmount = $this->installmentBaseAmount($bill);
             $monthly = round($baseAmount / $months, 2);
+            $keepBasicCharge = (float) ($bill->previous_unpaid ?? 0) > 0;
 
             $accountNo = $bill->reading?->account_no;
 
@@ -121,9 +122,8 @@ class InstallmentController extends Controller
 
             $this->rebuildSchedules($installment, $months, $monthly, $firstDueDate);
 
-            $bill->update($this->installmentBillData($monthly));
-
-            BillDiscount::where('bill_id', $bill->id)->delete();
+            $bill->update($this->installmentBillData($bill, $monthly, $keepBasicCharge));
+            $this->syncInstallmentBalance($bill, $monthly);
 
             $installment->load('schedules');
 
@@ -185,7 +185,12 @@ class InstallmentController extends Controller
             ]);
 
             $this->rebuildSchedules($installment, $months, $monthly, $firstDueDate);
-            $installment->bill->update($this->installmentBillData($monthly));
+            $installment->bill->update($this->installmentBillData(
+                $installment->bill,
+                $monthly,
+                $this->basicCharge($installment->bill) > 0
+            ));
+            $this->syncInstallmentBalance($installment->bill, $monthly);
 
             $installment->load('schedules', 'bill');
 
@@ -315,8 +320,14 @@ class InstallmentController extends Controller
             })
             ->with('reading.concessionaire.user')
             ->get()
+            ->groupBy(fn ($bill) => $bill->reading->account_no)
+            ->map(function ($accountBills) {
+                return $accountBills
+                    ->sortByDesc(fn ($bill) => sprintf('%s-%010d', $bill->bill_period_to, $bill->id))
+                    ->first();
+            })
+            ->filter()
             ->map(function ($bill) {
-
                 return [
                     'id' => $bill->id,
                     'reference_no' => $bill->reference_no,
@@ -325,37 +336,85 @@ class InstallmentController extends Controller
                     'total' => (float) ($bill->total ?? 0),
                     'amount_after_due' => (float) ($bill->amount_after_due ?? 0),
                     'partial_payment' => (float) ($bill->partial_payment ?? 0),
+                    'previous_unpaid' => (float) ($bill->previous_unpaid ?? 0),
+                    'installment_base' => $this->installmentBaseAmount($bill),
                     'account_no' => $bill->reading->account_no,
                     'name' => optional($bill->reading->concessionaire->user)->name,
                 ];
-
-            });
+            })
+            ->filter(fn ($bill) => $bill['installment_base'] > 0)
+            ->values();
 
         return response()->json($bills);
     }
 
     private function installmentBaseAmount(Bill $bill): float
     {
+        $arrears = round((float) ($bill->previous_unpaid ?? 0), 2);
+        $partial = round((float) ($bill->partial_payment ?? 0), 2);
+
+        if ($arrears > 0) {
+            return max(0, round($arrears - min($partial, $arrears), 2));
+        }
+
         $today = Carbon::today();
         $dueDate = $bill->due_date ? Carbon::parse($bill->due_date) : null;
         $baseAmount = $dueDate && $today->lte($dueDate)
             ? $bill->total
             : $bill->amount_after_due;
 
-        return max(0, round((float) $baseAmount - (float) ($bill->partial_payment ?? 0), 2));
+        return max(0, round((float) $baseAmount - $partial, 2));
     }
 
-    private function installmentBillData(float $monthly): array
+    private function basicCharge(Bill $bill): float
     {
+        $fromBreakdown = BillBreakdown::where('bill_id', $bill->id)
+            ->where('name', 'Basic Charge')
+            ->value('amount');
+
+        if ($fromBreakdown !== null && $fromBreakdown !== '') {
+            return round(max((float) $fromBreakdown, 0), 2);
+        }
+
+        return round(max((float) ($bill->total ?? 0) - (float) ($bill->previous_unpaid ?? 0), 0), 2);
+    }
+
+    private function installmentBillData(Bill $bill, float $monthly, bool $keepBasicCharge): array
+    {
+        $basicCharge = $keepBasicCharge ? $this->basicCharge($bill) : 0.0;
+        $discount = round(max((float) ($bill->discount ?? 0), 0), 2);
+        $penalty = round(max((float) ($bill->penalty ?? 0), 0), 2);
+        $total = round($basicCharge + $monthly, 2);
+        $amount = round(max($total - $discount, 0) + $penalty, 2);
+
         return [
-            'previous_unpaid' => 0,
-            'total' => $monthly,
-            'amount' => $monthly,
-            'amount_after_due' => $monthly,
-            'penalty' => 0,
-            'hasPenalty' => 0,
+            'previous_unpaid' => round($monthly, 2),
+            'total' => $total,
+            'amount' => $amount,
+            'amount_after_due' => $amount,
             'isInstallment' => 1,
         ];
+    }
+
+    private function syncInstallmentBalance(Bill $bill, float $monthly): void
+    {
+        $amount = number_format($monthly, 2, '.', '');
+        $row = BillBreakdown::where('bill_id', $bill->id)
+            ->where('name', 'Previous Balance')
+            ->first();
+
+        if ($row) {
+            $row->update(['amount' => $amount]);
+
+            return;
+        }
+
+        BillBreakdown::create([
+            'bill_id' => $bill->id,
+            'name' => 'Previous Balance',
+            'description' => 'Installment arrears',
+            'amount' => $amount,
+        ]);
     }
 
     private function rebuildSchedules(Installment $installment, int $months, float $monthly, Carbon $firstDueDate): void

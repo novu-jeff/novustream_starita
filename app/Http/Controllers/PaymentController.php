@@ -367,7 +367,7 @@ class PaymentController extends Controller
     {
         $filter = $request->filter ?? 'unpaid';
 
-        if (!in_array($filter, ['unpaid', 'paid'], true)) {
+        if (!in_array($filter, ['unpaid', 'paid', 'partial'], true)) {
             return redirect()->route('payments.index', ['filter' => 'unpaid']);
         }
 
@@ -402,6 +402,8 @@ class PaymentController extends Controller
 
         if ($filter === 'paid') {
             $query->where('bill.isPaid', 1);
+        } elseif ($filter === 'partial') {
+            $query->where('bill.isPartial', 1);
         } else {
             $query->where('bill.isPaid', 0);
         }

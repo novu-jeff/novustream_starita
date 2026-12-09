@@ -892,36 +892,29 @@ if (!$forceZeroArrears && $mostRecentBill) {
     // or partially paid.
     if (!$isPaid || $isPartial) {
 
-        // Installment balances are handled by the schedule below.
-        if (!(bool) $mostRecentBill->isInstallment) {
+        $latestUnpaidBill = $mostRecentBill;
 
-            $latestUnpaidBill = $mostRecentBill;
+        $arrearsService = app(BillArrearsService::class);
 
-            $arrearsService = app(BillArrearsService::class);
+        $partialPaymentTotal = $arrearsService->creditedPartial(
+            $latestUnpaidBill
+        );
 
-            $partialPaymentTotal = $arrearsService->creditedPartial(
-                $latestUnpaidBill
-            );
-
-            $remainingUnpaid = $arrearsService->remainingUnpaid(
-                $latestUnpaidBill,
-                $partialPaymentTotal
-            );
-        }
+        $remainingUnpaid = $arrearsService->remainingUnpaid(
+            $latestUnpaidBill,
+            $partialPaymentTotal
+        );
     }
 }
 
-// Preserve your existing installment schedule handling.
+// The latest unpaid bill is carried in full, including an installment bill.
+// The next installment slice is added below, on top of that balance.
 $installmentSchedule = InstallmentSchedule::where('is_paid', 0)
     ->whereHas('installment.bill.reading', function ($query) use ($payload) {
         $query->where('account_no', trim($payload['account_no']));
     })
     ->orderBy('month_no')
     ->first();
-
-if (!$forceZeroArrears && $installmentSchedule) {
-    $remainingUnpaid = (float) $installmentSchedule->amount;
-}
 
 if ($forceZeroArrears) {
     $unpaidAmount = 0;
@@ -940,8 +933,13 @@ $arrearsForBreakdown = round(max($remainingUnpaid, 0), 2);
             ->orderBy('month_no')
             ->first();
 
-        if ($installmentSchedule) {
-            $remainingUnpaid = (float) $installmentSchedule->amount;
+        if (!$forceZeroArrears && $installmentSchedule) {
+            $remainingUnpaid += app(BillArrearsService::class)->additionalInstallmentArrears(
+                trim((string) $payload['account_no']),
+                $currentBillDate->format('Y-m-d H:i:s'),
+                $reference_no ?? null
+            );
+            $remainingUnpaid = round($remainingUnpaid, 2);
         }
 
         $arrearsForBreakdown = $remainingUnpaid;
@@ -1129,6 +1127,11 @@ $arrearsForBreakdown = round(max($remainingUnpaid, 0), 2);
         ];
         if ($billReferenceNo) {
             $reading['reference_no'] = $billReferenceNo;
+        }
+
+        if ((float) $advances > (float) $basic_charge) {
+            $penaltyAmount = 0;
+            $hasPenalty = false;
         }
 
         $finalTotal = $basic_charge + $remainingUnpaid;
@@ -1484,6 +1487,11 @@ $arrearsForBreakdown = round(max($remainingUnpaid, 0), 2);
                     ]
                 );
 
+                $penaltyAmount = 0;
+            }
+
+            $advances = (float) ($bill->advances ?? ($billData['advances'] ?? 0));
+            if ($advances > (float) $basicCharge) {
                 $penaltyAmount = 0;
             }
 
