@@ -53,6 +53,7 @@
                         <select name="filter" id="filter" class="form-select text-uppercase dropdown-toggle">
                             <option value="unpaid" {{$filter == 'unpaid' ? 'selected' : ''}}>UnPaid</option>
                             <option value="paid" {{$filter == 'paid' ? 'selected' : ''}}>Paid</option>
+                            <option value="partial" {{$filter == 'partial' ? 'selected' : ''}}>Partial</option>
                         </select>
                     </div>
                     <div class="col-12 col-md-2 mb-3">
