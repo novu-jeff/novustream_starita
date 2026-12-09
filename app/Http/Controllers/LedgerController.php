@@ -208,11 +208,7 @@ class LedgerController extends Controller
             $balance += $displayPenalty;
         }
 
-        if ($bill->due_date < Carbon::now()->subDays(30)) {
-            $amountDisplay = round($total - $previousUnpaid, 2);
-        } else {
-            $amountDisplay = round($amount - $previousUnpaid, 2);
-        }
+        $amountDisplay = round($total - $previousUnpaid, 2);
 
         return [
             'debit' => $debit,
