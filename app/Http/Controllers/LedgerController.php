@@ -80,6 +80,7 @@ class LedgerController extends Controller
             $bill->computed_due_date = $metrics['due_date'];
             $bill->computed_discount = $metrics['discount'] ?? 0;
             $bill->advances = $bill->isChangeForAdvancePayment === true ? (float) ($bill->change ?? 0) : 0;
+            $bill->computed_amount_display = $metrics['amount_display'];
         }
 
         foreach ($bills as $bill) {
@@ -169,6 +170,12 @@ class LedgerController extends Controller
         $carriedArrears = round((float) ($bill->previous_unpaid ?? 0), 2);
         $discount = (float) ($bill->discount ?? 0);
         $advances = (float) ($bill->advances ?? 0);
+        $basicCharge = round($total - $previousUnpaid, 2);
+        if ($advances > $basicCharge) {
+            $penalty = 0.0;
+            $amount = round(max($total - $discount, 0), 2);
+            $amountAfterDue = $amount;
+        }
 
         $paidDate = !empty($bill->date_paid) ? Carbon::parse($bill->date_paid)->startOfDay() : null;
         $dueDate = !empty($bill->due_date) ? Carbon::parse($bill->due_date)->startOfDay() : null;
@@ -201,6 +208,12 @@ class LedgerController extends Controller
             $balance += $displayPenalty;
         }
 
+        if ($bill->due_date < Carbon::now()->subDays(30)) {
+            $amountDisplay = round($total - $previousUnpaid, 2);
+        } else {
+            $amountDisplay = round($amount - $previousUnpaid, 2);
+        }
+
         return [
             'debit' => $debit,
             'credit' => $credit,
@@ -211,6 +224,7 @@ class LedgerController extends Controller
             'change' => $change,
             'date_paid' => $paidDate,
             'due_date' => $dueDate,
+            'amount_display' => $amountDisplay,
         ];
     }
 

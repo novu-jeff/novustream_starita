@@ -35,6 +35,10 @@
         </div>
     @endif
 
+    @if(empty($penaltyBreakdown))
+        <div class="alert alert-warning shadow-sm">No penalty breakdown yet.</div>
+    @endif
+
     <div class="card">
         <div class="table-responsive">
             <form method="GET" id="filterForm" class="card p-3 mb-3">
@@ -189,6 +193,7 @@
                         <div class="col-6">
                             <label class="form-label">Penalty</label>
                             <input type="number" step="0.01" name="penalty" id="f_penalty" class="form-control">
+                            <small id="penalty-breakdown-notice" class="text-danger {{ empty($penaltyBreakdown) ? '' : 'd-none' }}">No penalty breakdown yet.</small>
                         </div>
                     </div>
 
@@ -257,7 +262,7 @@
                     <div class="col-md-4 mb-2">
                         <label>Is Partial</label>
                         <select name="isPartial" id="f_is_partial" class="form-control">
-                            <option value="">No</option>
+                            <option value="0" selected>No</option>
                             <option value="1">Yes</option>
                         </select>
                     </div>
@@ -265,9 +270,10 @@
                     <div class="col-md-4 mb-2">
                         <label>Change for Advance</label>
                         <select name="isChangeForAdvancePayment" id="f_change_adv" class="form-control">
-                            <option value="0">No</option>
+                            <option value="0" selected>No</option>
                             <option value="1">Yes</option>
                         </select>
+                        <small id="change-advance-reminder" class="text-muted d-none">Change stays with the customer unless you mark it as an advance.</small>
                     </div>
 
                     <div class="col-md-12">
@@ -662,6 +668,7 @@ if (document.readyState === 'loading') {
 
 const round2 = (value) => Number.isFinite(value) ? Math.round(value * 100) / 100 : 0;
 const formatMoney = (value) => round2(value).toFixed(2);
+const penaltyBreakdown = @json($penaltyBreakdown);
 
 let manualPenalty = false;
 let manualAmount = false;
@@ -676,10 +683,25 @@ const refreshBillingCalculations = () => {
     document.getElementById('f_total').value = formatMoney(total);
 
     if (!manualPenalty) {
-        const penalty = round2(
-            Math.max(0, basicCharge) * 0.10
-        );
-        document.getElementById('f_penalty').value = formatMoney(penalty);
+        const penaltyNotice = document.getElementById('penalty-breakdown-notice');
+
+        if (!penaltyBreakdown || penaltyBreakdown.amount === null || penaltyBreakdown.amount === undefined) {
+            if (penaltyNotice) {
+                penaltyNotice.classList.remove('d-none');
+                penaltyNotice.textContent = 'No penalty breakdown yet.';
+            }
+        } else {
+            if (penaltyNotice) {
+                penaltyNotice.classList.add('d-none');
+            }
+
+            const rate = Number(penaltyBreakdown.amount) || 0;
+            const penalty = String(penaltyBreakdown.amount_type).toLowerCase() === 'fixed'
+                ? round2(Math.max(0, rate))
+                : round2(Math.max(0, basicCharge) * rate);
+
+            document.getElementById('f_penalty').value = formatMoney(penalty);
+        }
     }
 
     const penalty = parseFloat(document.getElementById('f_penalty').value) || 0;
@@ -698,12 +720,73 @@ const refreshBillingCalculations = () => {
 
         document.getElementById('f_after_due').value = formatMoney(amount);
     }
+
+    syncPaymentStatus();
+};
+
+const moneyEquals = (left, right) => Math.abs(left - right) < 0.01;
+
+const syncPaymentStatus = () => {
+    const form = document.getElementById('billForm');
+    if (form) {
+        delete form.dataset.advanceConfirmed;
+    }
+
+    const basicCharge = parseFloat(document.getElementById('f_basic_charge').value) || 0;
+    const amount = parseFloat(document.getElementById('f_amount').value) || 0;
+    const paidRaw = document.getElementById('f_paid').value;
+    const partialRaw = document.getElementById('f_partial').value;
+    const dueValue = document.getElementById('f_due').value;
+    const paid = parseFloat(paidRaw);
+    const partial = parseFloat(partialRaw);
+    const hasPaid = paidRaw !== '' && Number.isFinite(paid);
+    const hasPartial = partialRaw !== '' && Number.isFinite(partial) && partial > 0;
+
+    let pastDue = false;
+    if (dueValue) {
+        const due = new Date(dueValue + 'T00:00:00');
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        pastDue = today > due;
+    }
+
+    const collectible = pastDue ? amount : basicCharge;
+    let change = 0;
+    let isPaid = false;
+
+    if (hasPaid && paid > 0) {
+        if (paid > collectible + 0.009) {
+            change = round2(paid - collectible);
+            isPaid = true;
+        } else if (moneyEquals(paid, amount) || moneyEquals(paid, basicCharge) || moneyEquals(paid, collectible)) {
+            isPaid = true;
+        }
+    }
+
+    document.getElementById('f_paid_status').value = isPaid ? '1' : '0';
+    document.getElementById('f_change').value = hasPaid ? formatMoney(change) : '';
+
+    const belowPayable = hasPartial && (partial + 0.009 < amount || partial + 0.009 < basicCharge);
+    document.getElementById('f_is_partial').value = (!isPaid && belowPayable) ? '1' : '0';
+
+    const reminder = document.getElementById('change-advance-reminder');
+    if (reminder) {
+        reminder.classList.toggle('d-none', change <= 0);
+    }
+
+    if (change <= 0) {
+        document.getElementById('f_change_adv').value = '0';
+    }
 };
 
 document.addEventListener('input', function(e) {
 
     if (['f_prev', 'f_basic_charge', 'f_discount'].includes(e.target.id)) {
         refreshBillingCalculations();
+    }
+
+    if (['f_paid', 'f_partial', 'f_due', 'f_amount', 'f_basic_charge'].includes(e.target.id)) {
+        syncPaymentStatus();
     }
 
     if (e.target.id === 'f_penalty') {
@@ -786,15 +869,61 @@ document.addEventListener('click', function(e) {
 
         document.getElementById('f_due').value = b.due ? new Date(b.due).toISOString().split('T')[0] : '';
 
-        document.getElementById('f_paid_status').value = b.isPaid;
-        document.getElementById('f_is_partial').value = b.isPartial;
-        document.getElementById('f_change_adv').value = b.changeAdv;
+        document.getElementById('f_paid_status').value = String(b.isPaid) === '1' ? '1' : '0';
+        document.getElementById('f_is_partial').value = '0';
+        document.getElementById('f_change_adv').value = String(b.changeAdv) === '1' ? '1' : '0';
+        syncPaymentStatus();
+        if (String(b.changeAdv) === '1' && (parseFloat(document.getElementById('f_change').value) || 0) > 0) {
+            document.getElementById('f_change_adv').value = '1';
+        }
 
         document.getElementById('billForm').action = b.action;
 
         new bootstrap.Modal(
             document.getElementById('billModal')
         ).show();
+    }
+});
+
+document.getElementById('billForm').addEventListener('submit', function (event) {
+    const form = this;
+    if (form.dataset.advanceConfirmed === '1') {
+        return;
+    }
+
+    syncPaymentStatus();
+    form.dataset.advanceConfirmed = '1';
+
+    const change = parseFloat(document.getElementById('f_change').value) || 0;
+    if (change <= 0) {
+        return;
+    }
+
+    event.preventDefault();
+    delete form.dataset.advanceConfirmed;
+
+    Swal.fire({
+        title: 'Is the change for advance payment?',
+        text: 'Change is ₱' + change.toFixed(2) + '. Choose Yes only if it should be saved as an advance. Choose No if the change is given to the customer.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, save as advance',
+        cancelButtonText: 'No, give change to customer',
+        reverseButtons: true,
+    }).then(function (result) {
+        if (result.isDismissed && result.dismiss !== Swal.DismissReason.cancel) {
+            return;
+        }
+
+        document.getElementById('f_change_adv').value = result.isConfirmed ? '1' : '0';
+        form.dataset.advanceConfirmed = '1';
+        form.submit();
+    });
+});
+
+document.addEventListener('change', function (e) {
+    if (e.target.id === 'f_due') {
+        syncPaymentStatus();
     }
 });
 

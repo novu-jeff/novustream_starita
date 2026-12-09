@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Bill;
 use App\Models\BillBreakdown;
-use App\Models\InstallmentSchedule;
+use App\Models\Installment;
 use App\Models\PartialPayment;
 use App\Models\Reading;
 use Illuminate\Support\Facades\Schema;
@@ -117,36 +117,30 @@ class BillArrearsService
             ->orderByDesc('bill_period_to')
             ->first();
 
-        if ($mostRecentBill && (bool) $mostRecentBill->isPaid && !(bool) $mostRecentBill->isPartial) {
-            return $this->emptyResult();
-        }
-
-        $latestUnpaidBill = Bill::whereIn('reading_id', $readingIds)
-            ->where('isInstallment', 0)
-            ->where(function ($q) {
-                $q->where('isPaid', 0)
-                    ->orWhere('isPartial', 1);
-            })
-            ->orderByDesc('bill_period_to')
-            ->first();
-
+        $latestUnpaidBill = null;
         $credited = 0.0;
         $remaining = 0.0;
-        if ($latestUnpaidBill) {
-            $credited = $this->creditedPartial($latestUnpaidBill);
-            $remaining = $this->remainingUnpaid($latestUnpaidBill, $credited);
+        $mostRecentIsSettled = $mostRecentBill
+            && (bool) $mostRecentBill->isPaid
+            && !(bool) $mostRecentBill->isPartial;
+
+        if (! $mostRecentIsSettled) {
+            $latestUnpaidBill = Bill::whereIn('reading_id', $readingIds)
+                ->where(function ($q) {
+                    $q->where('isPaid', 0)
+                        ->orWhere('isPartial', 1);
+                })
+                ->orderByDesc('bill_period_to')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($latestUnpaidBill) {
+                $credited = $this->creditedPartial($latestUnpaidBill);
+                $remaining = $this->remainingUnpaid($latestUnpaidBill, $credited);
+            }
         }
 
-        $installmentSchedule = InstallmentSchedule::where('is_paid', 0)
-            ->whereHas('installment.bill.reading', function ($q) use ($accountNo) {
-                $q->where('account_no', $accountNo);
-            })
-            ->orderBy('month_no')
-            ->first();
-
-        if ($installmentSchedule) {
-            $remaining = (float) $installmentSchedule->amount;
-        }
+        $remaining += $this->additionalInstallmentArrears($accountNo);
 
         return [
             'remaining_unpaid' => round($remaining, 2),
@@ -189,6 +183,50 @@ class BillArrearsService
             round($payableAmount - $credited - $advances, 2),
             0
         );
+    }
+
+    /**
+     * The next installment slice that is not already inside an existing bill.
+     * The bill that starts the plan already holds the first monthly amount.
+     * Each later bill adds one unpaid slice on top of the carried balance.
+     */
+    public function additionalInstallmentArrears(string $accountNo, ?string $beforePeriod = null, ?string $excludeReference = null): float
+    {
+        $installment = Installment::query()
+            ->where('status', 'active')
+            ->whereHas('bill.reading', function ($query) use ($accountNo) {
+                $query->where('account_no', trim($accountNo));
+            })
+            ->with(['bill', 'schedules' => function ($query) {
+                $query->orderBy('month_no');
+            }])
+            ->first();
+
+        if (! $installment || ! $installment->bill || ! $installment->bill->bill_period_to) {
+            return 0.0;
+        }
+
+        $consumed = Bill::query()
+            ->whereHas('reading', function ($query) use ($accountNo) {
+                $query->where('account_no', trim($accountNo));
+            })
+            ->where('bill_period_to', '>=', $installment->bill->bill_period_to);
+
+        if ($beforePeriod) {
+            $consumed->where('bill_period_to', '<', $beforePeriod);
+        }
+
+        if ($excludeReference) {
+            $consumed->where('reference_no', '!=', $excludeReference);
+        }
+
+        $slotsConsumed = $consumed->count();
+
+        $next = $installment->schedules->first(function ($schedule) use ($slotsConsumed) {
+            return ! (bool) $schedule->is_paid && (int) $schedule->month_no > $slotsConsumed;
+        });
+
+        return $next ? round((float) $next->amount, 2) : 0.0;
     }
 
     private function emptyResult(): array

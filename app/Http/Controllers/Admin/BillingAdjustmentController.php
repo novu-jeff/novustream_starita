@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\Bill;
 use App\Models\BillAdjustment;
 use App\Models\BillBreakdown;
+use App\Models\BillDiscount;
+use App\Models\PaymentBreakdownPenalty;
+use App\Services\BillSettlementService;
 
 class BillingAdjustmentController extends Controller
 {
@@ -100,11 +104,14 @@ class BillingAdjustmentController extends Controller
             ->paginate(10, ['*'], 'bill_history_page')
             ->withQueryString();
 
+        $penaltyBreakdown = $this->currentPenaltyBreakdown();
+
         return view('admins.billing-adjustments.index', compact(
             'bills',
             'month',
             'billAdjustments',
-            'deletionHistories'
+            'deletionHistories',
+            'penaltyBreakdown'
         ));
     }
 
@@ -160,14 +167,16 @@ class BillingAdjustmentController extends Controller
                 'isChangeForAdvancePayment'
             ]);
 
-            foreach (['amount_paid', 'change', 'partial_payment'] as $nullableField) {
-                $newData[$nullableField] = $request->filled($nullableField)
-                    ? round((float) $request->input($nullableField), 2)
-                    : null;
+            $payment = $this->paymentFieldsFromRequest($request, $amount, $basicCharge);
+            $newData['amount_paid'] = $payment['amount_paid'];
+            $newData['change'] = $payment['change'];
+            $newData['partial_payment'] = $payment['partial_payment'];
+            $newData['isPaid'] = $payment['isPaid'];
+            $newData['isPartial'] = $payment['isPartial'];
+            $newData['isChangeForAdvancePayment'] = $payment['isChangeForAdvancePayment'];
+            if ($payment['isPaid'] === 1 && empty($newData['date_paid'])) {
+                $newData['date_paid'] = now()->toDateString();
             }
-
-            $newData['isPaid'] = $request->has('isPaid') ? (int) $request->boolean('isPaid') : 0;
-            $newData['isChangeForAdvancePayment'] = $request->has('isChangeForAdvancePayment') ? (int) $request->boolean('isChangeForAdvancePayment') : 0;
             $newData['discount'] = $discount;
             $newData['total'] = $total;
             $newData['penalty'] = $penalty;
@@ -198,20 +207,32 @@ class BillingAdjustmentController extends Controller
                 'description' => 'Updated by billing adjustment',
             ]);
 
-            if ($bill->isPaid && $amount != $bill->amount_paid) {
-                $difference = $amount - $bill->amount_paid;
-
-                if ($difference > 0) {
-                    $newData['isPaid'] = 0;
-                } else {
-                    $newData['advances'] = abs($difference);
-                }
-            }
+            $this->syncAdjustedDiscount($bill->id, $discount);
 
             $bill->update($newData);
 
             $bill->created_at = $request->date('created_at');
             $bill->saveQuietly();
+
+            $netPaid = round((float) ($payment['amount_paid'] ?? 0) - (float) $payment['change'], 2);
+            if ($payment['isPaid'] === 1 && $previousUnpaid > 0 && $netPaid + 0.009 >= $amount) {
+                $bill->refresh();
+                app(BillSettlementService::class)->settlePaidBillChain(
+                    $bill,
+                    [
+                        'amount_paid' => $payment['amount_paid'],
+                        'date_paid' => $newData['date_paid'],
+                        'change' => $payment['change'],
+                        'isChangeForAdvancePayment' => $payment['isChangeForAdvancePayment'],
+                    ],
+                    [
+                        'date_paid' => $newData['date_paid'],
+                        'payment_method' => 'cash',
+                    ],
+                    false,
+                    true
+                );
+            }
 
             DB::commit();
 
@@ -307,5 +328,125 @@ class BillingAdjustmentController extends Controller
                 ['bill_adjustments_open' => 1]
             ))
             ->with('success', count($payload['selected_ids']) . ' bill adjustment history record(s) deleted.');
+    }
+
+    /**
+     * Paid, partial, and change follow the amount entered and the due date.
+     * Is Partial is always 0 or 1 so the column is never saved as null.
+     *
+     * @return array{amount_paid: ?float, change: float, partial_payment: float, isPaid: int, isPartial: int, isChangeForAdvancePayment: int}
+     */
+    private function paymentFieldsFromRequest(Request $request, float $amount, float $basicCharge): array
+    {
+        $amountPaid = $request->filled('amount_paid')
+            ? round((float) $request->input('amount_paid'), 2)
+            : null;
+        $partialPayment = $request->filled('partial_payment')
+            ? round((float) $request->input('partial_payment'), 2)
+            : 0.0;
+
+        $dueDate = $request->filled('due_date')
+            ? \Carbon\Carbon::parse($request->input('due_date'))->startOfDay()
+            : null;
+        $pastDue = $dueDate && now()->startOfDay()->gt($dueDate);
+        $collectible = $pastDue ? $amount : $basicCharge;
+
+        $change = 0.0;
+        $isPaid = 0;
+        if ($amountPaid !== null && $amountPaid > 0) {
+            $matchesAmount = abs($amountPaid - $amount) < 0.01;
+            $matchesBasic = abs($amountPaid - $basicCharge) < 0.01;
+            if ($amountPaid > $collectible + 0.009) {
+                $change = round($amountPaid - $collectible, 2);
+                $isPaid = 1;
+            } elseif ($matchesAmount || $matchesBasic || abs($amountPaid - $collectible) < 0.01) {
+                $isPaid = 1;
+            }
+        }
+
+        $isPartial = 0;
+        if (
+            ! $isPaid
+            && $partialPayment > 0
+            && ($partialPayment < $amount - 0.009 || $partialPayment < $basicCharge - 0.009)
+        ) {
+            $isPartial = 1;
+        }
+
+        return [
+            'amount_paid' => $amountPaid,
+            'change' => $change,
+            'partial_payment' => $partialPayment,
+            'isPaid' => $isPaid,
+            'isPartial' => $isPartial,
+            'isChangeForAdvancePayment' => ($change > 0 && $request->boolean('isChangeForAdvancePayment')) ? 1 : 0,
+        ];
+    }
+
+    /**
+     * Keep bill_discount aligned with the discount saved on the bill.
+     * One existing row keeps its name. Several rows are replaced by the new total.
+     */
+    private function syncAdjustedDiscount(int $billId, float $discount): void
+    {
+        $rows = BillDiscount::where('bill_id', $billId)->orderBy('id')->get();
+
+        if ($discount <= 0) {
+            if ($rows->isNotEmpty()) {
+                BillDiscount::where('bill_id', $billId)->delete();
+            }
+
+            return;
+        }
+
+        $amount = number_format($discount, 2, '.', '');
+
+        if ($rows->count() === 1) {
+            $rows->first()->update(['amount' => $amount]);
+
+            return;
+        }
+
+        if ($rows->isNotEmpty()) {
+            BillDiscount::where('bill_id', $billId)->delete();
+        }
+
+        BillDiscount::create([
+            'bill_id' => $billId,
+            'name' => 'Discount',
+            'description' => 'Updated by billing adjustment',
+            'amount' => $amount,
+        ]);
+    }
+
+    /**
+     * Penalty rate for the current day. Null when the table is missing or empty
+     * so the adjustment form can show a message instead of failing.
+     */
+    private function currentPenaltyBreakdown(): ?array
+    {
+        try {
+            if (! Schema::hasTable('payment_breakdown_penalty')) {
+                return null;
+            }
+
+            $currentDay = now()->day;
+            $entry = PaymentBreakdownPenalty::query()
+                ->where('due_from', '<=', $currentDay)
+                ->where('due_to', '>=', $currentDay)
+                ->orderBy('id')
+                ->first();
+
+            if (! $entry || ! is_numeric($entry->amount)) {
+                return null;
+            }
+
+            return [
+                'amount' => (float) $entry->amount,
+                'amount_type' => strtolower((string) $entry->amount_type),
+            ];
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 }
