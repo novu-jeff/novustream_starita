@@ -967,6 +967,10 @@ class ReadingController extends Controller
             }
         }
 
+        if ((float) ($billData['advances'] ?? 0) > (float) $basicCharge) {
+            $penaltyAmount = 0;
+        }
+
         $total = (float) ($billData['total'] ?? 0);
         $amountDue = round(
             max($total - $totalDiscount, 0),
@@ -1192,6 +1196,9 @@ class ReadingController extends Controller
             ? (float) $payload['missing_advances']
             : (float) ($bill->advances ?? 0);
         $penalty = round($basicCharge * 0.10, 2);
+        if ($advances > $basicCharge) {
+            $penalty = 0;
+        }
         $total = round(max($basicCharge + $previousUnpaid - $discount - $advances, 0), 2);
         $amount = round(max($basicCharge + $previousUnpaid - $discount + $penalty - $advances, 0), 2);
 

@@ -804,25 +804,37 @@ document.addEventListener("DOMContentLoaded", function () {
                     billSelect.innerHTML = '<option value="">Select Bill</option>';
 
                     data.forEach(bill => {
-                        const today = new Date();
-                        const dueDate = new Date(bill.due_date);
+                        let amount = Number(bill.installment_base);
 
-                        const rawAmount = (today <= dueDate) ? bill.total : bill.amount_after_due;
-                        let amount = parseFloat(rawAmount || 0) - parseFloat(bill.partial_payment || 0);
+                        if (!Number.isFinite(amount)) {
+                            const today = new Date();
+                            const dueDate = new Date(bill.due_date);
+                            const rawAmount = (today <= dueDate) ? bill.total : bill.amount_after_due;
+                            amount = parseFloat(rawAmount || 0) - parseFloat(bill.partial_payment || 0);
+                        }
 
                         if (!Number.isFinite(amount) || amount < 0) amount = 0;
+                        if (amount <= 0) return;
 
                         const date = new Date(bill.bill_period_to);
                         const monthName = Number.isNaN(date.getTime())
                             ? ''
                             : date.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+                        const amountLabel = Number(bill.previous_unpaid) > 0
+                            ? `Arrears ₱${amount.toFixed(2)}`
+                            : `₱${amount.toFixed(2)}`;
 
                         const option = document.createElement('option');
                         option.value = bill.id;
                         option.dataset.amount = amount.toFixed(2);
-                        option.textContent = `${bill.account_no} - ${bill.name} | ${monthName} | ₱${amount.toFixed(2)}`;
+                        option.textContent = `${bill.account_no} - ${bill.name} | ${monthName} | ${amountLabel}`;
                         billSelect.appendChild(option);
                     });
+
+                    if (billSelect.options.length <= 1) {
+                        billSelect.innerHTML = '<option value="">No unpaid bills found</option>';
+                        monthlyInput.value = '';
+                    }
                 })
                 .catch(error => {
                     console.error(error);

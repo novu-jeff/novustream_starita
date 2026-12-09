@@ -220,6 +220,11 @@
                                     }
                                 }
                             $penalty = (float)($data['current_bill']['penalty'] ?? 0);
+                            $basicChargeForAdvance = (float) ($data['current_bill']['total'] ?? 0) - (float) ($data['current_bill']['previous_unpaid'] ?? 0);
+                            $advanceCoversCharge = (float) ($data['current_bill']['advances'] ?? 0) > $basicChargeForAdvance;
+                            if ($advanceCoversCharge) {
+                                $penalty = 0;
+                            }
                             $dueDate = isset($data['current_bill']['due_date'])
                                 ? \Carbon\Carbon::parse($data['current_bill']['due_date'])
                                 : null;
@@ -247,14 +252,17 @@
                             $amountDue = max(0, $amountDue);
 
 
-                            $amountAfter = (float) $data['current_bill']['amount'] - (float) $advance;
+                            $amountAfterBase = !empty($advanceCoversCharge)
+                                ? (float) ($data['current_bill']['total'] ?? 0)
+                                : (float) $data['current_bill']['amount'];
+                            $amountAfter = $amountAfterBase - (float) $advance;
                             $amountAfter = max(0, $amountAfter);
                         @endphp
                         <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>
                         <div class="oversized" style="display: flex; justify-content: space-between; margin: 5px 0 5px 0;">
                             <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">Current Billing:</div>
                             <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">
-                                {{number_format($data['current_bill']['total'] - $data['current_bill']['previous_unpaid'], 2)}}
+                                {{number_format($data['current_bill']['total'] - $data['current_bill']['previous_unpaid'] - $discount, 2)}}
                             </div>
                         </div>
 
@@ -282,7 +290,7 @@
                         <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                             <div style="text-transform: uppercase;">Penalty Amt: </div>
                             <div style="text-transform: uppercase;">
-                                {{number_format($data['current_bill']['penalty'], 2)}}
+                                {{number_format($penalty, 2)}}
                             </div>
                         </div>
                         <div class="oversized" style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">

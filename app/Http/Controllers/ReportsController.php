@@ -43,7 +43,8 @@ class ReportsController extends Controller
             'List of Inactive',
             'Book Summary Report',
             'Monthly Billing Matrix Report',
-            'Reference Online Payments',
+            'Online Payment Disbursement',
+            'Cash Payment Consolidation',
         ];
 
         $zones = ConcessionerAccount::select('zone')
@@ -61,7 +62,8 @@ class ReportsController extends Controller
                 'Paid Bills',
                 'Book Summary Report',
                 'Monthly Billing Matrix Report',
-                'Reference Online Payments',
+                'Online Payment Disbursement',
+                'Cash Payment Consolidation',
             ],
             'Accounts & Concessionaires' => [
                 'List of Disconnected Con.',
@@ -3349,7 +3351,7 @@ class ReportsController extends Controller
 
                 break;
 
-                case 'Reference Online Payments':
+                case 'Online Payment Disbursement':
 
                 $query = Bill::query()
                     ->with(['reading.concessionaire.user'])
@@ -3371,16 +3373,94 @@ class ReportsController extends Controller
                     ->get();
 
                 $rows = [];
+                $index = 1;
+                $totalAmount = 0;
 
                 foreach ($query as $bill) {
                     $reading = $bill->reading;
 
+                    $payment = (float) ($bill->novupay_amount ?? $bill->amount_paid ?? 0) - (float) ($bill->change ?? 0);
+                    $consolidate = 10;
+                    $totalAmount += $consolidate;
+                    $totalPayment = $payment + $consolidate;
+
                     $rows[] = [
-                        'Novupay Reference No'      => $bill->novupay_ref_code ?? 'N/A',
-                        'AMOUNT PAID'               => $bill->novupay_amount,
-                        'TRANSACTION DATE'          => $bill->date_paid ? Carbon::parse($bill->date_paid)->format('Y-m-d H:i:s') : 'N/A',
+                        'Index'             => $index++,
+                        'Reference No.'     => $bill->novupay_ref_code ?? 'N/A',
+                        'Payment'           => $payment,
+                        'Total Payment'     => $totalPayment,
+                        'Date Paid'         => $bill->date_paid
+                            ? Carbon::parse($bill->date_paid)->format('Y-m-d H:i:s')
+                            : 'N/A'
                     ];
                 }
+
+                $rows[] = [
+                    'Index'         => '',
+                    'Reference No.' => '',
+                    'Payment'       => 'TOTAL',
+                    'Total Payment' => $totalAmount,
+                    'Date Paid'     => ''
+                ];
+
+                $result[$report] = $rows;
+
+                break;
+
+                case 'Cash Payment Consolidation':
+
+                $query = Bill::query()
+                    ->with(['reading.concessionaire.user'])
+                    ->whereNotNull('amount_paid')
+                    ->where('payment_method', 'cash')
+                    ->when($zone !== 'all', function ($q) use ($zone) {
+                        $q->whereHas('reading', function ($q2) use ($zone) {
+                            $q2->where('zone', $zone);
+                        });
+                    })
+                    ->when($startDate, function ($q) use ($startDate) {
+                        $q->whereDate('date_paid', '>=', $startDate);
+                    })
+                    ->when($endDate, function ($q) use ($endDate) {
+                        $q->whereDate('date_paid', '<=', $endDate);
+                    })
+                    ->orderBy('date_paid', 'asc')
+                    ->get();
+
+                $rows = [];
+                $index = 1;
+                $totalAmount = 0;
+
+                foreach ($query as $bill) {
+                    $reading = $bill->reading;
+
+                    $payment = (float) ($bill->amount_paid ?? 0) - (float) ($bill->change ?? 0);
+                    $consolidate = 10;
+                    $totalAmount += $consolidate;
+                    $totalPayment = $payment + $consolidate;
+
+                    $rows[] = [
+                        'Index'             => $index++,
+                        'Name'              => optional(optional($reading->concessionaire)->user)->name ?? 'N/A',
+                        'Account No.'       => $reading->account_no ?? 'N/A',
+                        'Reference No.'     => $bill->reference_no ?? 'N/A',
+                        'Payment'           => $payment,
+                        'Total Payment'     => $totalPayment,
+                        'Date Paid'         => $bill->date_paid
+                            ? Carbon::parse($bill->date_paid)->format('Y-m-d H:i:s')
+                            : 'N/A'
+                    ];
+                }
+
+                $rows[] = [
+                    'Index'         => '',
+                    'Name'          => '',
+                    'Account No.'   => '',
+                    'Reference No.' => '',
+                    'Payment'       => 'TOTAL',
+                    'Total Payment' => $totalAmount,
+                    'Date Paid'     => ''
+                ];
 
                 $result[$report] = $rows;
 

@@ -194,7 +194,7 @@
                                         <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>
                                         <div class="oversized" style="display: flex; justify-content: space-between; margin: 5px 0 5px 0;">
                                             <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">Current Billing:</div>
-                                            <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">₱ {{number_format($data['current_bill']['total'] - $data['current_bill']['previous_unpaid'], 2)}}</div>
+                                            <div style="font-size: 20px; font-weight: 800; text-transform: uppercase">₱ {{number_format($data['current_bill']['total'] - $data['current_bill']['previous_unpaid'] - $discount, 2)}}</div>
                                         </div>
 
                                         @if($arrearsStack->isNotEmpty())
@@ -213,11 +213,9 @@
                                         @php
                                         $discount = 0;
                                             if (isset($data['current_bill']['discount'])) {
-                                                if (is_array($data['current_bill']['discount'])) {
-                                                    $discount = collect($data['current_bill']['discount'])->sum('amount');
-                                                } else {
-                                                    $discount = (float) $data['current_bill']['discount'];
-                                                }
+                                                $discount = is_array($data['current_bill']['discount'])
+                                                    ? collect($data['current_bill']['discount'])->sum('amount')
+                                                    : (float) $data['current_bill']['discount'];
                                             }
                                         $advancePayment = (float)($data['current_bill']['advances'] ?? 0);
                                         $isPaid = (float)($data['current_bill']['isPaid'] ?? 0);
@@ -234,9 +232,13 @@
 
                                         $amountDue = max(0, $amountDue);
 
-
-                                        $amountAfter = (float) ($data['current_bill']['amount'] ?? $data['current_bill']['amount_after_due'] ?? 0) - (float) $advance;
-                                        $amountAfter = max(0, $amountAfter);
+                                        $basicChargeForAdvance = (float) ($data['current_bill']['total'] ?? 0) - (float) ($data['current_bill']['previous_unpaid'] ?? 0);
+                                        $advanceCoversCharge = (float) ($data['current_bill']['advances'] ?? 0) > $basicChargeForAdvance;
+                                        $penaltyToShow = $advanceCoversCharge ? 0 : (float) ($data['current_bill']['penalty'] ?? 0);
+                                        $amountAfterBase = $advanceCoversCharge
+                                            ? (float) ($data['current_bill']['total'] ?? 0)
+                                            : (float) ($data['current_bill']['amount'] ?? $data['current_bill']['amount_after_due'] ?? 0);
+                                        $amountAfter = max(0, $amountAfterBase - (float) $advance);
                                         @endphp
                                         <div style="margin: 5px 0 5px 0; width: 100%; height: 1px; border-bottom: 1px dashed black;"></div>
                                         <div class="oversized" style="display: flex; justify-content: space-between; align-items: center;">
@@ -271,7 +273,7 @@
                                         <div style="margin: 5px 0 0 0; display: flex; justify-content: space-between; align-items: center;">
                                             <div style="text-transform: uppercase;">Penalty Amt: </div>
                                             <div style="text-transform: uppercase;">
-                                               ₱ {{number_format($data['current_bill']['penalty'], 2)}}
+                                               ₱ {{number_format($penaltyToShow, 2)}}
                                             </div>
                                         </div>
                                         @php

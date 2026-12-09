@@ -57,6 +57,11 @@ class ManagePenalties extends Command
                         continue; 
                     }
 
+                    $basicCharge = (float) ($bill->total ?? 0) - (float) ($bill->previous_unpaid ?? 0);
+                    if ((float) ($bill->advances ?? 0) > $basicCharge) {
+                        continue;
+                    }
+
                     $this->applyPenaltyToBill($bill, $penalty);
                 }
             });
