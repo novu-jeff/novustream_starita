@@ -3,7 +3,9 @@
 @section('content')
     <main class="main-conce">
         <div class="responsive-wrapper-conce">
-            @include('account-overview.partials.portal-navigation')
+            @if(request()->routeIs('client.support-ticket.*'))
+                @include('account-overview.partials.portal-navigation')
+            @endif
             <div class="main-header d-flex justify-content-between">
                 <div class="d-flex align-items-start gap-3">
                     <div class="report-title-icon"><i class="bx bx-support" aria-hidden="true"></i></div>
@@ -13,9 +15,9 @@
             <div class="inner-content mt-5 pb-5">
                 @if(!Auth::guard('admins')->check())
                 @php
-                    $prefix = Auth::guard('admins')->check() ? 'admin' : 'client';
+                    $prefix = request()->routeIs('admin.support-ticket.*') ? 'admin' : 'client';
                 @endphp
-                <form action="{{ route($prefix.'.support-ticket.create') }}" method="POST">
+                <form action="{{ route($prefix.'.support-ticket.store') }}" method="POST">
                     @csrf
                     @method('POST')
                         <div class="card mb-3">

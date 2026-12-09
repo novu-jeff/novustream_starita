@@ -17,6 +17,13 @@ class ReadingAdjustmentController extends Controller
 {
     public function index(Request $request)
 {
+        $request->validate([
+            'reading_history_search' => ['nullable', 'string', 'max:255'],
+            'reading_history_deleted_date' => ['nullable', 'date_format:Y-m-d'],
+            'reading_adjustment_search' => ['nullable', 'string', 'max:255'],
+            'reading_adjustment_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
     $query = Reading::query()
         ->leftJoin('concessioner_accounts as ca', 'readings.account_no', '=', 'ca.account_no')
         ->leftJoin('users', 'ca.user_id', '=', 'users.id')
@@ -70,22 +77,50 @@ class ReadingAdjustmentController extends Controller
             ->get();
     }
 
-    $allAdjustments = ReadingAdjustment::leftJoin('readings', 'reading_adjustments.reading_id', '=', 'readings.id')
+    $readingAdjustmentQuery = ReadingAdjustment::leftJoin('readings', 'reading_adjustments.reading_id', '=', 'readings.id')
     ->leftJoin('concessioner_accounts as ca', 'readings.account_no', '=', 'ca.account_no')
     ->leftJoin('users', 'ca.user_id', '=', 'users.id')
     ->select(
         'reading_adjustments.*',
         'readings.account_no',
         'users.name as concessioner_name'
-    )
-    ->orderByDesc('reading_adjustments.created_at')
-    ->limit(200)
-    ->get();
+    );
 
-    $deletionHistories = DB::table('reading_deletion_histories')
+    if ($request->filled('reading_adjustment_search')) {
+        $search = trim($request->input('reading_adjustment_search'));
+        $readingAdjustmentQuery->where(function ($query) use ($search) {
+            $query->where('readings.account_no', 'like', '%' . $search . '%')
+                ->orWhere('users.name', 'like', '%' . $search . '%');
+        });
+    }
+
+    if ($request->filled('reading_adjustment_date')) {
+        $readingAdjustmentQuery->whereDate('reading_adjustments.created_at', $request->input('reading_adjustment_date'));
+    }
+
+    $allAdjustments = $readingAdjustmentQuery
+    ->orderByDesc('reading_adjustments.created_at')
+    ->paginate(10, ['*'], 'reading_adjustment_page')
+    ->withQueryString();
+
+    $deletionHistoryQuery = DB::table('reading_deletion_histories');
+
+    if ($request->filled('reading_history_search')) {
+        $search = trim($request->input('reading_history_search'));
+        $deletionHistoryQuery->where(function ($query) use ($search) {
+            $query->where('account_no', 'like', '%' . $search . '%')
+                ->orWhere('name', 'like', '%' . $search . '%');
+        });
+    }
+
+    if ($request->filled('reading_history_deleted_date')) {
+        $deletionHistoryQuery->whereDate('created_at', $request->input('reading_history_deleted_date'));
+    }
+
+    $deletionHistories = $deletionHistoryQuery
         ->orderByDesc('created_at')
-        ->limit(200)
-        ->get();
+        ->paginate(10, ['*'], 'reading_history_page')
+        ->withQueryString();
 
     return view('admins.reading-adjustments.index', compact('readings', 'month', 'allAdjustments', 'missingAccounts', 'deletionHistories'));
 }
@@ -208,6 +243,40 @@ class ReadingAdjustmentController extends Controller
         });
 
         return back()->with('success', 'Reading and its bill were deleted successfully.');
+    }
+
+    public function deleteSelectedDeletionHistory(Request $request)
+    {
+        $payload = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['required', 'integer', 'distinct', 'exists:reading_deletion_histories,id'],
+        ]);
+
+        DB::table('reading_deletion_histories')->whereIn('id', $payload['selected_ids'])->delete();
+
+        return redirect()
+            ->route('admins.reading-adjustments.index', array_merge(
+                $request->only(['search', 'month', 'reading_history_search', 'reading_history_deleted_date']),
+                ['reading_history_open' => 1]
+            ))
+            ->with('success', count($payload['selected_ids']) . ' reading deletion history record(s) permanently deleted.');
+    }
+
+    public function deleteSelectedAdjustments(Request $request)
+    {
+        $payload = $request->validate([
+            'selected_ids' => ['required', 'array', 'min:1'],
+            'selected_ids.*' => ['required', 'integer', 'distinct', 'exists:reading_adjustments,id'],
+        ]);
+
+        DB::table('reading_adjustments')->whereIn('id', $payload['selected_ids'])->delete();
+
+        return redirect()
+            ->route('admins.reading-adjustments.index', array_merge(
+                $request->only(['search', 'month', 'reading_adjustment_search', 'reading_adjustment_date']),
+                ['reading_adjustments_open' => 1]
+            ))
+            ->with('success', count($payload['selected_ids']) . ' reading adjustment history record(s) deleted.');
     }
 
     public function createInitial(Request $request)
