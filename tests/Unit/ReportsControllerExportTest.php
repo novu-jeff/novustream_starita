@@ -25,13 +25,14 @@ class ReportsControllerExportTest extends TestCase
         $this->assertSame('STA RITA WATER DISTRICT', $sheet->getCell('A1')->getValue());
         $this->assertSame('List of Active', $sheet->getCell('A2')->getValue());
         $this->assertSame('FOR THE MONTH OF OCTOBER 2026', $sheet->getCell('A3')->getValue());
-        $this->assertSame('Account Number', $sheet->getCell('A4')->getValue());
+        $this->assertSame('OCTOBER 2026', $sheet->getCell('A4')->getValue());
+        $this->assertSame('Account Number', $sheet->getCell('A5')->getValue());
 
         $spreadsheet->disconnectWorksheets();
         Carbon::setTestNow();
     }
 
-    public function test_existing_branded_header_is_updated_without_shifting_report_rows(): void
+    public function test_three_row_banner_gains_the_month_line(): void
     {
         $controller = new ReportsController();
         $spreadsheet = new Spreadsheet();
@@ -50,7 +51,56 @@ class ReportsControllerExportTest extends TestCase
 
         $this->assertSame('List of Active', $sheet->getCell('A2')->getValue());
         $this->assertSame('FOR THE MONTH OF OCTOBER 2026', $sheet->getCell('A3')->getValue());
-        $this->assertSame('Account No.', $sheet->getCell('A4')->getValue());
+        $this->assertSame('OCTOBER 2026', $sheet->getCell('A4')->getValue());
+        $this->assertSame('Account No.', $sheet->getCell('A5')->getValue());
+
+        $spreadsheet->disconnectWorksheets();
+    }
+
+    public function test_matrix_banner_stays_on_four_rows_when_applied_again(): void
+    {
+        $controller = new ReportsController();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $method = new ReflectionMethod(ReportsController::class, 'addReportHeader');
+        $method->setAccessible(true);
+        $method->invoke($controller, $sheet, 'Monthly Billing Matrix Report', '2026-11-01', '2026-11-30');
+        $sheet->setCellValue('A6', 'ZONES');
+        $sheet->setCellValue('T6', 'TOTAL');
+        $method->invoke($controller, $sheet, 'Monthly Billing Matrix Report', '2026-11-01', '2026-11-30');
+
+        $this->assertSame('STA RITA WATER DISTRICT', $sheet->getCell('A1')->getValue());
+        $this->assertSame('Monthly Billing Matrix Report', $sheet->getCell('A2')->getValue());
+        $this->assertSame('FOR THE MONTH OF NOVEMBER 2026', $sheet->getCell('A3')->getValue());
+        $this->assertSame('NOVEMBER 2026', $sheet->getCell('A4')->getValue());
+        $this->assertSame('ZONES', $sheet->getCell('A6')->getValue());
+        $this->assertContains('A1:T1', $sheet->getMergeCells());
+
+        $spreadsheet->disconnectWorksheets();
+    }
+
+    public function test_column_widths_follow_each_columns_content(): void
+    {
+        $controller = new ReportsController();
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setCellValue('A1', 'STA RITA WATER DISTRICT');
+        $sheet->setCellValue('A2', 'List of Active');
+        $sheet->setCellValue('A3', 'FOR THE MONTH OF OCTOBER 2026');
+        $sheet->setCellValue('A4', 'OCTOBER 2026');
+        $sheet->mergeCells('A1:B1');
+        $sheet->setCellValue('A6', 'AB');
+        $sheet->setCellValue('B6', 'A much longer concessionaire name');
+
+        $method = new ReflectionMethod(ReportsController::class, 'adjustColumnWidths');
+        $method->setAccessible(true);
+        $method->invoke($controller, $sheet);
+
+        $this->assertGreaterThan(
+            $sheet->getColumnDimension('A')->getWidth(),
+            $sheet->getColumnDimension('B')->getWidth()
+        );
 
         $spreadsheet->disconnectWorksheets();
     }

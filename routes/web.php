@@ -263,6 +263,10 @@ Route::middleware('auth:admins')->prefix('admin')->group(function () {
             ->whereNumber('account')
             ->name('concessionaires.activation-review');
 
+        Route::post('concessionaires/{account}/senior-discount/renew', [ConcessionaireController::class, 'renewSeniorDiscount'])
+            ->whereNumber('account')
+            ->name('concessionaires.senior-discount.renew');
+
         Route::resource('concessionaires', ConcessionaireController::class)
             ->names('concessionaires')
             ->except('show');
@@ -463,7 +467,6 @@ Route::get('/payments/hitpay/callback', [PaymentController::class, 'hitpayCallba
 Route::post('/payments/hitpay/webhook', [PaymentController::class, 'hitpayWebhook'])->name('payments.hitpay.webhook');
 Route::get('/payments/redirect', [PaymentController::class, 'handleRedirect'])->name('payments.redirect');
 Route::get('/payments/qr-voided/{reference_no}', [PaymentController::class, 'showQrVoided'])->name('payments.qr-voided');
-Route::post('/webhooks/novupay', \App\Http\Controllers\NovuPayWebhookController::class)->name('webhooks.novupay');
 Route::get('/payments/novupay/return', \App\Http\Controllers\NovuPayReturnController::class)->name('payments.novupay.return');
 
 Route::post('/webhooks/novupay', [NovuPayController::class, 'webhook'])->name('webhooks.novupay');

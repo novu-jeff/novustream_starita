@@ -207,6 +207,48 @@
                         </label>
                         </div>
                     </div>
+                    <div v-if="seniorHistory(account).length || account.sc_discount" class="mt-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold">Senior Citizen History</div>
+                                <small v-if="account.sc_discount" class="text-muted">
+                                    {{ account.senior_discount_active ? 'Active' : 'Expired' }}
+                                    · started {{ formatSeniorDate(account.sc_discount.effective_date) }}
+                                    · ends {{ formatSeniorDate(account.sc_discount.expired_date) }}
+                                </small>
+                            </div>
+                            <button
+                                v-if="account.id && account.sc_discount"
+                                type="button"
+                                class="btn btn-sm btn-outline-primary"
+                                :disabled="renewingSenior === index"
+                                @click="renewSeniorDiscount(index)"
+                            >
+                                Renew for another year
+                            </button>
+                        </div>
+                        <div class="table-responsive" v-if="seniorHistory(account).length">
+                            <table class="table table-sm table-bordered mb-2">
+                                <thead>
+                                    <tr>
+                                        <th>Recorded</th>
+                                        <th>Event</th>
+                                        <th>Discount started</th>
+                                        <th>Discount ended</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="row in seniorHistory(account)" :key="row.id">
+                                        <td>{{ formatSeniorDate(row.recorded_at) }}</td>
+                                        <td class="text-capitalize">{{ row.action }}</td>
+                                        <td>{{ formatSeniorDate(row.effective_date) }}</td>
+                                        <td>{{ formatSeniorDate(row.expired_date) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <small class="text-muted">Removing or expiring this discount leaves bills that were already created unchanged.</small>
+                    </div>
                     </div>
                     <div class="col-md-12 mb-3">
                         <label :for="'address_' + index" class="form-label">
@@ -659,6 +701,7 @@ export default {
       activationReviewError: '',
       activationConfirmed: false,
       activationDecisions: [],
+      renewingSenior: null,
     };
   },
   computed: {
@@ -715,6 +758,38 @@ export default {
     getScDiscountIdNo(index) {
       const account = this.concessioner.accounts[index];
       return account && account.sc_discount ? account.sc_discount.id_no : '';
+    },
+    seniorHistory(account) {
+      return Array.isArray(account?.senior_discount_history) ? account.senior_discount_history : [];
+    },
+    formatSeniorDate(value) {
+      if (!value) return '—';
+      const date = new Date(String(value).replace(' ', 'T'));
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    },
+    async renewSeniorDiscount(index) {
+      const account = this.concessioner.accounts[index];
+      if (!account?.id) return;
+      this.renewingSenior = index;
+      try {
+        const response = await axios.post(
+          `${baseURL}/admin/users/concessionaires/${account.id}/senior-discount/renew`
+        );
+        account.sc_discount = {
+          ...(account.sc_discount || {}),
+          ...response.data.discount,
+        };
+        account.senior_discount_history = response.data.history || [];
+        account.senior_discount_active = true;
+        account.has_sc_discount = 1;
+        alert(response.data.status, response.data.message);
+      } catch (error) {
+        const message = error.response?.data?.message || 'Senior citizen discount could not be renewed.';
+        alert('error', message);
+      } finally {
+        this.renewingSenior = null;
+      }
     },
     lightGallery() {
       nextTick(() => {
