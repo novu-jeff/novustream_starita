@@ -133,31 +133,7 @@ class PartialPaymentAllocationService
 
         DB::transaction(function () use ($currentBill, $paymentAmount, $discount, $paymentMethod) {
             $bill = self::lockRows(Bill::query()->whereKey($currentBill->id))->firstOrFail();
-
-            if ($bill->isPaid && ! $bill->isPartial) {
-                throw new RuntimeException('This bill is already paid.');
-            }
-
-            $newPartial = round((float) ($bill->partial_payment ?? 0) + $paymentAmount, 2);
-            $newAmountPaid = round((float) ($bill->amount_paid ?? 0) + $paymentAmount, 2);
-            $billAmount = round((float) ($bill->amount_after_due ?? 0) - $discount, 2);
-
-            $bill->update([
-                'partial_payment' => number_format($newPartial, 2, '.', ''),
-                'amount_paid' => number_format($newAmountPaid, 2, '.', ''),
-                'isPaid' => 0,
-                'isPartial' => 1,
-                'change' => 0,
-                'date_paid' => now(),
-                'payment_method' => $paymentMethod,
-                'isChangeForAdvancePayment' => 0,
-            ]);
-
-            PartialPayment::create([
-                'reading_id' => $bill->reading_id,
-                'partial_payment' => $paymentAmount,
-                'remaining_balance' => max(round($billAmount - $newPartial, 2), 0),
-            ]);
+            $this->recordPartialPayment($bill, $paymentAmount, $discount, $paymentMethod);
         });
     }
 
@@ -315,10 +291,11 @@ class PartialPaymentAllocationService
     }
 
     /**
-     * Settle the highest older bill the tender can cover, then apply the excess
-     * as an advance to each later unpaid bill in period order.
+     * Pay the highest older bill the tender covers, and every unpaid bill before it.
+     * Each later bill through the one being paid receives the same partial for the
+     * full tender. Statement amounts on those later bills are left unchanged.
      *
-     * @return array{bill: Bill, settled: float, advance: float}
+     * @return array{bill: Bill, settled: float, advance: float, partial: float, later_count: int}
      */
     public function applyHistoricalFloorPayment(Bill $currentBill, int $targetBillId, float $paymentAmount, string $paymentMethod = 'cash'): array
     {
@@ -367,16 +344,80 @@ class PartialPaymentAllocationService
                 throw new RuntimeException('No unpaid billings to settle.');
             }
 
-            $this->settleCoveredBills($covered, $current, $paymentMethod);
-            $advance = round(max($paymentAmount - $settled, 0), 2);
-            $this->applyAdvanceToLaterBills($target->fresh(), $advance, $current->fresh(), $paymentMethod);
+            $this->settleCoveredBills($covered, $current, $paymentMethod, false);
+            $laterCount = $this->copySamePartialThroughPresent($target->fresh(), $current, $paymentAmount, $paymentMethod);
 
             return [
                 'bill' => $target->fresh(),
                 'settled' => $settled,
-                'advance' => $advance,
+                'advance' => 0.0,
+                'partial' => $paymentAmount,
+                'later_count' => $laterCount,
             ];
         });
+    }
+
+    /**
+     * Record the same tender as a partial on every unpaid bill after the paid
+     * month, through the bill the cashier is paying. Totals are not rewritten.
+     */
+    private function copySamePartialThroughPresent(Bill $settledBill, Bill $current, float $paymentAmount, string $paymentMethod): int
+    {
+        $settledBill->loadMissing('reading');
+        $accountNo = optional($settledBill->reading)->account_no;
+        if ($accountNo === null || trim((string) $accountNo) === '' || empty($settledBill->bill_period_from) || empty($current->bill_period_from)) {
+            return 0;
+        }
+
+        $laterBills = self::lockRows(Bill::query()
+            ->where('id', '!=', $settledBill->id)
+            ->whereHas('reading', function ($query) use ($accountNo) {
+                $query->where('account_no', $accountNo);
+            })
+            ->where('bill_period_from', '>', $settledBill->bill_period_from)
+            ->where('bill_period_from', '<=', $current->bill_period_from)
+            ->where('isPaid', 0)
+            ->where(function ($query) {
+                $query->where('isInstallment', 0)->orWhereNull('isInstallment');
+            })
+            ->orderBy('bill_period_from')
+            ->orderBy('id'))
+            ->get();
+
+        foreach ($laterBills as $bill) {
+            $discount = BillSettlementService::numericBillAttribute($bill, 'discount');
+            $this->recordPartialPayment($bill, $paymentAmount, $discount, $paymentMethod);
+        }
+
+        return $laterBills->count();
+    }
+
+    private function recordPartialPayment(Bill $bill, float $paymentAmount, float $discount, string $paymentMethod): void
+    {
+        if ($bill->isPaid && ! $bill->isPartial) {
+            throw new RuntimeException('This bill is already paid.');
+        }
+
+        $newPartial = round((float) ($bill->partial_payment ?? 0) + $paymentAmount, 2);
+        $newAmountPaid = round((float) ($bill->amount_paid ?? 0) + $paymentAmount, 2);
+        $billAmount = round((float) ($bill->amount_after_due ?? 0) - $discount, 2);
+
+        $bill->update([
+            'partial_payment' => number_format($newPartial, 2, '.', ''),
+            'amount_paid' => number_format($newAmountPaid, 2, '.', ''),
+            'isPaid' => 0,
+            'isPartial' => 1,
+            'change' => 0,
+            'date_paid' => now(),
+            'payment_method' => $paymentMethod,
+            'isChangeForAdvancePayment' => 0,
+        ]);
+
+        PartialPayment::create([
+            'reading_id' => $bill->reading_id,
+            'partial_payment' => $paymentAmount,
+            'remaining_balance' => max(round($billAmount - $newPartial, 2), 0),
+        ]);
     }
 
     /**
@@ -399,7 +440,7 @@ class PartialPaymentAllocationService
     /**
      * @param  \Illuminate\Support\Collection<int, Bill>  $covered
      */
-    private function settleCoveredBills($covered, Bill $current, string $paymentMethod): void
+    private function settleCoveredBills($covered, Bill $current, string $paymentMethod, bool $refreshLaterBills = true): void
     {
         $paidAt = now();
         foreach ($covered as $bill) {
@@ -414,7 +455,9 @@ class PartialPaymentAllocationService
             ]);
         }
 
-        $this->billSettlementService->refreshCarriedArrearsOnLaterBills($covered->first()->fresh());
+        if ($refreshLaterBills) {
+            $this->billSettlementService->refreshCarriedArrearsOnLaterBills($covered->first()->fresh());
+        }
     }
 
     /**
