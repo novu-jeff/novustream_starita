@@ -1,6 +1,8 @@
 @extends('layouts.app')
 @php
     $arrearsStack = $arrearsStack ?? collect();
+    $historicalBillChoices = $historicalBillChoices ?? [];
+    $historicalFloorChoices = $historicalFloorChoices ?? [];
 @endphp
 
 @section('content')
@@ -834,23 +836,60 @@
                 const value = parseFloat(input) || 0;
                 const change = Math.max(0, value - total);
                 const previousUnpaid = parseFloat('{{ number_format($data['current_bill']['previous_unpaid'] ?? 0, 2, '.', '') }}') || 0;
+                const historicalBills = @json($historicalBillChoices);
+                const historicalFloorBills = @json($historicalFloorChoices);
+                const cents = (amount) => Math.round((Number(amount) || 0) * 100);
+                const escapeHtml = (text) => String(text)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+                const matchedBills = historicalBills.filter((bill) => cents(bill.amount) > 0 && cents(bill.amount) === cents(value));
+                const floorTarget = historicalFloorBills
+                    .filter((bill) => cents(bill.amount) > 0 && cents(bill.amount) <= cents(value))
+                    .sort((a, b) => {
+                        const amountOrder = cents(b.amount) - cents(a.amount);
+                        if (amountOrder !== 0) return amountOrder;
+                        if (a.period !== b.period) return a.period < b.period ? 1 : -1;
+                        return b.id - a.id;
+                    })[0] || null;
 
                 $('#changeAmount').text('PHP ' + change.toFixed(2));
                 $('#isForAdvances').empty();
 
-                if (value === previousUnpaid) {
+                if (cents(value) > 0 && cents(value) === cents(previousUnpaid)) {
                     $('#isForAdvances').html(`
                         <div class="form-check text-end">
                             <input type="checkbox" id="pay_arrears_only" name="pay_arrears_only" value="1">
                             <label for="pay_arrears_only">Apply to Previous Billing Only</label>
                         </div>
                     `);
+                } else if (matchedBills.length === 1) {
+                    const bill = matchedBills[0];
+                    $('#isForAdvances').html(`
+                        <div class="form-check text-end">
+                            <input type="checkbox" id="pay_bill_${bill.id}" name="pay_bill_id" value="${bill.id}">
+                            <label for="pay_bill_${bill.id}">Apply to ${escapeHtml(bill.label)} Billing Only</label>
+                        </div>
+                    `);
+                } else if (matchedBills.length > 1) {
+                    $('#isForAdvances').html(matchedBills.map((bill) => `
+                        <div class="form-check text-end">
+                            <input type="radio" id="pay_bill_${bill.id}" name="pay_bill_id" value="${bill.id}">
+                            <label for="pay_bill_${bill.id}">Apply to ${escapeHtml(bill.label)} Billing Only</label>
+                        </div>
+                    `).join(''));
                 } else if (value < total && value > 0) {
                     $('#isForAdvances').html(`
                         <div class="form-check text-end">
-                            <input type="checkbox" id="partial_payment" name="partial_payment" class="form-check-input" value="1">
+                            <input type="checkbox" id="partial_payment" name="partial_payment" class="form-check-input" value="1" onchange="var other=document.getElementById('pay_at_or_below'); if(this.checked && other) other.checked=false;">
                             <label for="partial_payment">Process as Partial Payment</label>
                         </div>
+                        <div class="form-check text-end">
+                            <input type="checkbox" id="pay_at_or_below" name="pay_at_or_below" class="form-check-input" value="1" onchange="var other=document.getElementById('partial_payment'); if(this.checked && other) other.checked=false;">
+                            <label for="pay_at_or_below">Apply to Previous Bill Equal to or Below Payment Amount</label>
+                        </div>
+                        ${floorTarget ? `<input type="hidden" name="pay_floor_bill_id" value="${floorTarget.id}">` : ''}
                     `);
                 } else if (value === total) {
                     $('#changeAmount').text('PHP 0.00');

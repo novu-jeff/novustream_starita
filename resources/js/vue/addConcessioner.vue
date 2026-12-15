@@ -207,6 +207,67 @@
                         </label>
                         </div>
                     </div>
+                    <div v-if="seniorHistory(account).length || account.sc_discount" class="senior-history mt-3">
+                        <div class="senior-history-head">
+                            <button
+                                type="button"
+                                class="senior-history-toggle"
+                                :aria-expanded="isSeniorHistoryOpen(index) ? 'true' : 'false'"
+                                :aria-controls="'senior-history-' + index"
+                                @click="toggleSeniorHistory(index)"
+                            >
+                                <i class="bx senior-history-chevron" :class="isSeniorHistoryOpen(index) ? 'bx-chevron-up' : 'bx-chevron-down'" aria-hidden="true"></i>
+                                <span class="senior-history-copy">
+                                    <span class="senior-history-title">Senior Citizen History</span>
+                                    <span v-if="account.sc_discount" class="senior-history-summary">
+                                        <span class="senior-history-status" :class="account.senior_discount_active ? 'is-active' : 'is-expired'">
+                                            {{ account.senior_discount_active ? 'Active' : 'Expired' }}
+                                        </span>
+                                        <span>
+                                            started {{ formatSeniorDate(account.sc_discount.effective_date) }}
+                                            · ends {{ formatSeniorDate(account.sc_discount.expired_date) }}
+                                        </span>
+                                    </span>
+                                </span>
+                            </button>
+                            <button
+                                v-if="account.id && account.sc_discount"
+                                type="button"
+                                class="btn btn-sm btn-outline-primary senior-history-renew"
+                                :disabled="renewingSenior === index"
+                                @click="renewSeniorDiscount(index)"
+                            >
+                                Renew for another year
+                            </button>
+                        </div>
+                        <div
+                            v-show="isSeniorHistoryOpen(index)"
+                            :id="'senior-history-' + index"
+                            class="senior-history-body"
+                        >
+                            <div class="table-responsive" v-if="seniorHistory(account).length">
+                                <table class="table table-sm table-bordered mb-2">
+                                    <thead>
+                                        <tr>
+                                            <th>Recorded</th>
+                                            <th>Event</th>
+                                            <th>Discount started</th>
+                                            <th>Discount ended</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="row in seniorHistory(account)" :key="row.id">
+                                            <td>{{ formatSeniorDate(row.recorded_at) }}</td>
+                                            <td class="text-capitalize">{{ row.action }}</td>
+                                            <td>{{ formatSeniorDate(row.effective_date) }}</td>
+                                            <td>{{ formatSeniorDate(row.expired_date) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <small class="text-muted">Removing or expiring this discount leaves bills that were already created unchanged.</small>
+                        </div>
+                    </div>
                     </div>
                     <div class="col-md-12 mb-3">
                         <label :for="'address_' + index" class="form-label">
@@ -659,6 +720,8 @@ export default {
       activationReviewError: '',
       activationConfirmed: false,
       activationDecisions: [],
+      renewingSenior: null,
+      openSeniorHistory: {},
     };
   },
   computed: {
@@ -715,6 +778,45 @@ export default {
     getScDiscountIdNo(index) {
       const account = this.concessioner.accounts[index];
       return account && account.sc_discount ? account.sc_discount.id_no : '';
+    },
+    seniorHistory(account) {
+      return Array.isArray(account?.senior_discount_history) ? account.senior_discount_history : [];
+    },
+    isSeniorHistoryOpen(index) {
+      return !!this.openSeniorHistory[index];
+    },
+    toggleSeniorHistory(index) {
+      this.openSeniorHistory[index] = !this.openSeniorHistory[index];
+    },
+    formatSeniorDate(value) {
+      if (!value) return '—';
+      const date = new Date(String(value).replace(' ', 'T'));
+      if (Number.isNaN(date.getTime())) return value;
+      return date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    },
+    async renewSeniorDiscount(index) {
+      const account = this.concessioner.accounts[index];
+      if (!account?.id) return;
+      this.renewingSenior = index;
+      try {
+        const response = await axios.post(
+          `${baseURL}/admin/users/concessionaires/${account.id}/senior-discount/renew`
+        );
+        account.sc_discount = {
+          ...(account.sc_discount || {}),
+          ...response.data.discount,
+        };
+        account.senior_discount_history = response.data.history || [];
+        account.senior_discount_active = true;
+        account.has_sc_discount = 1;
+        this.openSeniorHistory[index] = true;
+        alert(response.data.status, response.data.message);
+      } catch (error) {
+        const message = error.response?.data?.message || 'Senior citizen discount could not be renewed.';
+        alert('error', message);
+      } finally {
+        this.renewingSenior = null;
+      }
     },
     lightGallery() {
       nextTick(() => {
@@ -1492,6 +1594,100 @@ export default {
     position: absolute;
     right: 0;
     z-index: 999;
+  }
+
+  .senior-history {
+    overflow: hidden;
+    border: 1px solid #d6e4f2;
+    border-radius: 8px;
+    background: #f8fbfe;
+  }
+
+  .senior-history-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.65rem 0.75rem;
+  }
+
+  .senior-history-toggle {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+  }
+
+  .senior-history-chevron {
+    flex: 0 0 auto;
+    margin-top: 0.1rem;
+    color: #1672e8;
+    font-size: 1.25rem;
+  }
+
+  .senior-history-copy {
+    display: grid;
+    gap: 0.15rem;
+    min-width: 0;
+  }
+
+  .senior-history-title {
+    color: #164b87;
+    font-weight: 700;
+  }
+
+  .senior-history-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    color: #60758d;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+
+  .senior-history-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .senior-history-status.is-active {
+    background: #e5f6ea;
+    color: #1d7a3a;
+  }
+
+  .senior-history-status.is-expired {
+    background: #fdecec;
+    color: #b42318;
+  }
+
+  .senior-history-renew {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .senior-history-body {
+    padding: 0 0.75rem 0.75rem;
+  }
+
+  @media (max-width: 576px) {
+    .senior-history-head {
+      flex-wrap: wrap;
+    }
+
+    .senior-history-renew {
+      margin-left: 1.7rem;
+    }
   }
 
 </style>

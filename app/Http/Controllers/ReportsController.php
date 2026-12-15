@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Settings;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -16,6 +17,8 @@ use DB;
 
 class ReportsController extends Controller
 {
+    private const REPORT_BANNER_ROWS = 4;
+
     public function downloadFilesIndex()
     {
         $availableReports = [
@@ -96,28 +99,33 @@ class ReportsController extends Controller
 
     private function addReportHeader($sheet, string $reportName, $startDate = null, $endDate = null): void
     {
+        $monthLabel = $this->reportMonthLabel($startDate, $endDate);
         $hasDistrictHeader = strtoupper(trim((string) $sheet->getCell('A1')->getValue())) === 'STA RITA WATER DISTRICT';
-        $lastColumn = $sheet->getHighestDataColumn();
-        if ($lastColumn === 'A') {
-            $lastColumn = 'B';
+        $sheetIsEmpty = trim((string) $sheet->getCell('A1')->getValue()) === ''
+            && $sheet->getHighestDataRow() <= 1
+            && $sheet->getHighestDataColumn() === 'A';
+
+        if ($hasDistrictHeader) {
+            $currentMonth = strtoupper(trim((string) $sheet->getCell('A4')->getValue()));
+            if ($currentMonth !== $monthLabel) {
+                $sheet->insertNewRowBefore(4, 1);
+            }
+        } elseif (!$sheetIsEmpty) {
+            $sheet->insertNewRowBefore(1, self::REPORT_BANNER_ROWS);
         }
 
-
-        if (!$hasDistrictHeader) {
-            $sheet->insertNewRowBefore(1, 3);
+        $lastColumn = $sheet->getHighestDataColumn();
+        if ($lastColumn === 'A' || $lastColumn === '' || $lastColumn === null) {
+            $lastColumn = 'B';
         }
 
         $sheet->setCellValue('A1', 'STA RITA WATER DISTRICT');
         $sheet->setCellValue('A2', $reportName);
         $sheet->setCellValue('A3', $this->reportPeriodHeading($startDate, $endDate));
-        foreach ([1, 2, 3] as $row) {
-            $cell = 'A' . $row;
-            $mergeRange = "A{$row}:{$lastColumn}{$row}";
-            if (!in_array($mergeRange, $sheet->getMergeCells(), true)) {
-                $sheet->mergeCells($mergeRange);
-            }
-            $sheet->getStyle($cell)->getFont()->setBold(true);
-            $sheet->getStyle($cell)->getAlignment()->setHorizontal('center');
+        $sheet->setCellValue('A4', $monthLabel);
+
+        for ($row = 1; $row <= self::REPORT_BANNER_ROWS; $row++) {
+            $this->mergeHeaderRow($sheet, $row, $lastColumn);
         }
         $sheet->getStyle('A1')->getFont()->setSize(14);
     }
@@ -130,6 +138,138 @@ class ReportsController extends Controller
         return $start->format('F Y') === $end->format('F Y')
             ? 'FOR THE MONTH OF ' . strtoupper($start->format('F Y'))
             : 'FOR THE PERIOD OF ' . strtoupper($start->format('M d, Y')) . ' TO ' . strtoupper($end->format('M d, Y'));
+    }
+
+    private function reportMonthLabel($startDate = null, $endDate = null): string
+    {
+        $start = $startDate ? Carbon::parse($startDate) : ($endDate ? Carbon::parse($endDate) : now());
+        $end = $endDate ? Carbon::parse($endDate) : $start->copy();
+
+        return $start->format('F Y') === $end->format('F Y')
+            ? strtoupper($start->format('F Y'))
+            : strtoupper($start->format('F Y')) . ' TO ' . strtoupper($end->format('F Y'));
+    }
+
+    private function columnHeaderRow(): int
+    {
+        return self::REPORT_BANNER_ROWS + 1;
+    }
+
+    private function dataStartRow(): int
+    {
+        return self::REPORT_BANNER_ROWS + 2;
+    }
+
+    private function mergeHeaderRow($sheet, int $row, string $lastColumn): void
+    {
+        if ($lastColumn === 'A' || $lastColumn === '' || $lastColumn === null) {
+            $lastColumn = 'B';
+        }
+
+        $mergeRange = "A{$row}:{$lastColumn}{$row}";
+        foreach (array_values($sheet->getMergeCells()) as $existing) {
+            if (preg_match('/^A' . $row . ':/', $existing) && $existing !== $mergeRange) {
+                $sheet->unmergeCells($existing);
+            }
+        }
+
+        if (!in_array($mergeRange, $sheet->getMergeCells(), true)) {
+            $sheet->mergeCells($mergeRange);
+        }
+
+        $sheet->getStyle('A' . $row)->getFont()->setBold(true);
+        $sheet->getStyle('A' . $row)->getAlignment()->setHorizontal('center');
+    }
+
+    private function finalizeSpreadsheet($spreadsheet): void
+    {
+        foreach ($spreadsheet->getAllSheets() as $sheet) {
+            $this->finalizeReportSheet($sheet);
+        }
+    }
+
+    private function finalizeReportSheet($sheet): void
+    {
+        if (strtoupper(trim((string) $sheet->getCell('A1')->getValue())) !== 'STA RITA WATER DISTRICT') {
+            return;
+        }
+
+        $lastColumn = $sheet->getHighestDataColumn();
+        for ($row = 1; $row <= self::REPORT_BANNER_ROWS; $row++) {
+            $this->mergeHeaderRow($sheet, $row, $lastColumn);
+        }
+        $sheet->getStyle('A1')->getFont()->setSize(14);
+        $this->adjustColumnWidths($sheet);
+    }
+
+    private function adjustColumnWidths($sheet): void
+    {
+        $highestColumn = $sheet->getHighestDataColumn();
+        $highestRow = $sheet->getHighestDataRow();
+        if ($highestColumn === '' || $highestColumn === null) {
+            return;
+        }
+
+        $highestIndex = Coordinate::columnIndexFromString($highestColumn);
+        $scanUntil = min($highestRow, self::REPORT_BANNER_ROWS + 400);
+        $skip = [];
+
+        foreach ($sheet->getMergeCells() as $range) {
+            [$start, $end] = explode(':', $range);
+            [$startIndex, $startRow] = Coordinate::indexesFromString($start);
+            [$endIndex, $endRow] = Coordinate::indexesFromString($end);
+            if ($endIndex === $startIndex) {
+                continue;
+            }
+            for ($col = $startIndex; $col <= $endIndex; $col++) {
+                for ($row = $startRow; $row <= $endRow; $row++) {
+                    $skip[$col . ':' . $row] = true;
+                }
+            }
+        }
+
+        $widths = [];
+        for ($col = 1; $col <= $highestIndex; $col++) {
+            $max = 0;
+            for ($row = self::REPORT_BANNER_ROWS + 1; $row <= $scanUntil; $row++) {
+                if (isset($skip[$col . ':' . $row])) {
+                    continue;
+                }
+                $value = $sheet->getCell(Coordinate::stringFromColumnIndex($col) . $row)->getValue();
+                $length = mb_strlen(trim((string) $value));
+                if ($length > $max) {
+                    $max = $length;
+                }
+            }
+            $widths[$col] = max(12, min(45, $max + 3));
+        }
+
+        foreach ($sheet->getMergeCells() as $range) {
+            [$start, $end] = explode(':', $range);
+            [$startIndex, $startRow] = Coordinate::indexesFromString($start);
+            [$endIndex] = Coordinate::indexesFromString($end);
+            if ($startRow <= self::REPORT_BANNER_ROWS || $endIndex <= $startIndex) {
+                continue;
+            }
+
+            $needed = mb_strlen(trim((string) $sheet->getCell($start)->getValue())) + 3;
+            $span = $endIndex - $startIndex + 1;
+            $current = 0;
+            for ($col = $startIndex; $col <= $endIndex; $col++) {
+                $current += $widths[$col] ?? 12;
+            }
+            if ($current < $needed) {
+                $share = ($needed - $current) / $span;
+                for ($col = $startIndex; $col <= $endIndex; $col++) {
+                    $widths[$col] = ($widths[$col] ?? 12) + $share;
+                }
+            }
+        }
+
+        for ($col = 1; $col <= $highestIndex; $col++) {
+            $sheet->getColumnDimensionByColumn($col)->setAutoSize(false);
+            $sheet->getColumnDimensionByColumn($col)->setWidth($widths[$col]);
+        }
     }
 
     private function writeRowsInChunks($sheet, array $rows, int $startRow, int $chunkSize = 500): void
@@ -355,7 +495,7 @@ class ReportsController extends Controller
         // This simple directory report can be streamed directly to CSV. Avoid
         // hydrating every account and every spreadsheet cell in memory.
         if ($format === 'csv' && count($reports) === 1 && $reports[0] === 'List of Concessionaires') {
-            return $this->streamConcessionaireListCsv($zone);
+            return $this->streamConcessionaireListCsv($zone, $startDate, $endDate);
         }
 
         $months = [];
@@ -398,6 +538,7 @@ class ReportsController extends Controller
                     foreach ($spreadsheet->getAllSheets() as $sheet) {
                         $this->addReportHeader($sheet, $reportName, $startDate, $endDate);
                     }
+                    $this->finalizeSpreadsheet($spreadsheet);
 
                     $fileName = str_replace(['/', '\\'], '-', $reportName)
                         . '-' . now()->format('Ymd_His') . '.' . $format;
@@ -437,10 +578,10 @@ class ReportsController extends Controller
                         $this->addReportHeader($sheet, $reportName, $startDate, $endDate);
                         if (!empty($rows) && isset($rows[0])) {
                             $headers = array_keys($rows[0]);
-                            $sheet->fromArray([$headers], null, 'A4');
-                            $this->writeRowsInChunks($sheet, $rows, 5);
+                            $sheet->fromArray([$headers], null, 'A' . $this->columnHeaderRow());
+                            $this->writeRowsInChunks($sheet, $rows, $this->dataStartRow());
                         } else {
-                            $sheet->setCellValue('A4', 'No data available');
+                            $sheet->setCellValue('A' . $this->columnHeaderRow(), 'No data available');
                         }
                     }
 
@@ -448,8 +589,10 @@ class ReportsController extends Controller
                         $sheet = $spreadsheet->getActiveSheet();
                         $sheet->setTitle(substr($reportName, 0, 31));
                         $this->addReportHeader($sheet, $reportName, $startDate, $endDate);
-                        $sheet->setCellValue('A4', 'No data available');
+                        $sheet->setCellValue('A' . $this->columnHeaderRow(), 'No data available');
                     }
+
+                    $this->finalizeSpreadsheet($spreadsheet);
 
                     $fileName = str_replace(['/', '\\'], '-', $reportName)
                         . '-' . now()->format('Ymd_His') . '.' . $format;
@@ -673,10 +816,10 @@ class ReportsController extends Controller
                         ) {
 
                             $headers = array_keys($rows[0]);
-                            $sheet->fromArray([$headers], null, 'A4');
-                            $this->writeRowsInChunks($sheet, $rows, 5);
+                            $sheet->fromArray([$headers], null, 'A' . $this->columnHeaderRow());
+                            $this->writeRowsInChunks($sheet, $rows, $this->dataStartRow());
                         } else {
-                            $sheet->setCellValue('A4', 'No data available');
+                            $sheet->setCellValue('A' . $this->columnHeaderRow(), 'No data available');
                         }
                     }
 
@@ -684,7 +827,7 @@ class ReportsController extends Controller
                         $sheet = $spreadsheet->getActiveSheet();
                         $sheet->setTitle(substr($sheetPrefix, 0, 31));
                         $this->addReportHeader($sheet, $reportName, $dateRange['start'], $dateRange['end']);
-                        $sheet->setCellValue('A4', 'No data available');
+                        $sheet->setCellValue('A' . $this->columnHeaderRow(), 'No data available');
                         $firstSheet = false;
                     }
 
@@ -729,11 +872,11 @@ class ReportsController extends Controller
 
                     $headers = array_keys($data[0]);
                     $this->addReportHeader($sheet, $reportName, $dateRange['start'], $dateRange['end']);
-                    $sheet->fromArray([$headers], null, 'A4');
-                    $this->writeRowsInChunks($sheet, $data, 5);
+                    $sheet->fromArray([$headers], null, 'A' . $this->columnHeaderRow());
+                    $this->writeRowsInChunks($sheet, $data, $this->dataStartRow());
                 } else {
                     $this->addReportHeader($sheet, $reportName, $dateRange['start'], $dateRange['end']);
-                    $sheet->setCellValue('A4', 'No data available');
+                    $sheet->setCellValue('A' . $this->columnHeaderRow(), 'No data available');
                 }
 
                 unset($data);
@@ -743,27 +886,33 @@ class ReportsController extends Controller
         $fileName = 'combined-reports-' . now()->format('Ymd_His') . '.' . $format;
         $filePath = storage_path("app/reports/{$fileName}");
 
+        if ($spreadsheet->getSheetCount() === 0) {
+            $sheet = $spreadsheet->createSheet();
+            $sheet->setTitle('EMPTY');
+            $sheet->setCellValue('A1', 'No data available');
+        }
+
+        $this->finalizeSpreadsheet($spreadsheet);
+
         $writer = $format === 'csv'
             ? new Csv($spreadsheet)
             : new Xlsx($spreadsheet);
-
-            if ($spreadsheet->getSheetCount() === 0) {
-        $sheet = $spreadsheet->createSheet();
-        $sheet->setTitle('EMPTY');
-        $sheet->setCellValue('A1', 'No data available');
-    }
 
         $writer->save($filePath);
 
         return response()->download($filePath)->deleteFileAfterSend(true);
     }
 
-    private function streamConcessionaireListCsv($zone)
+    private function streamConcessionaireListCsv($zone, $startDate = null, $endDate = null)
     {
         $fileName = 'list-of-concessionaires-' . now()->format('Ymd_His') . '.csv';
 
-        return response()->streamDownload(function () use ($zone) {
+        return response()->streamDownload(function () use ($zone, $startDate, $endDate) {
             $output = fopen('php://output', 'w');
+            fputcsv($output, ['STA RITA WATER DISTRICT'], ',', '"', '');
+            fputcsv($output, ['List of Concessionaires'], ',', '"', '');
+            fputcsv($output, [$this->reportPeriodHeading($startDate, $endDate)], ',', '"', '');
+            fputcsv($output, [$this->reportMonthLabel($startDate, $endDate)], ',', '"', '');
             fputcsv($output, ['Account Number', 'Name', 'Address', 'Status'], ',', '"', '');
 
             $accounts = DB::table('concessioner_accounts')
@@ -1645,10 +1794,6 @@ class ReportsController extends Controller
 
                 $spreadsheet = new Spreadsheet();
 
-                $reportMonth = $startDate
-                    ? Carbon::parse($startDate)->format('F Y')
-                    : ($endDate ? Carbon::parse($endDate)->format('F Y') : now()->format('F Y'));
-
                 if (empty($rowsByZone)) {
                     $rowsByZone = ['NO DATA' => []];
                 }
@@ -1664,37 +1809,25 @@ class ReportsController extends Controller
                     }
 
                     $sheet->setTitle(substr('Zone ' . $zoneKey, 0, 31));
-                    $sheet->setCellValue('A1', 'STA RITA WATER DISTRICT');
-                    $sheet->setCellValue('A2', 'BILLING REPORT');
-                    $sheet->setCellValue('A3', 'FOR THE MONTH OF ' . strtoupper($reportMonth));
-                    $sheet->fromArray([$headers], null, 'A4');
+                    $this->addReportHeader($sheet, $report, $startDate, $endDate);
+                    $sheet->fromArray([$headers], null, 'A' . $this->columnHeaderRow());
 
                     if (!empty($zoneRows)) {
-                        $this->writeRowsInChunks($sheet, $zoneRows, 5);
+                        $this->writeRowsInChunks($sheet, $zoneRows, $this->dataStartRow());
                     } else {
-                        $sheet->setCellValue('A5', 'No data found');
+                        $sheet->setCellValue('A' . $this->dataStartRow(), 'No data found');
                     }
 
-                    foreach (['A1:N1', 'A2:N2', 'A3:N3'] as $range) {
-                        $sheet->mergeCells($range);
-                        $sheet->getStyle($range)->getAlignment()->setHorizontal('center');
-                    }
-
-                    $sheet->getStyle('A1:A3')->getFont()->setBold(true);
-                    $sheet->getStyle('A1')->getFont()->setSize(14);
-                    $sheet->getStyle('A4:N4')->getFont()->setBold(true);
-                    $sheet->getStyle('A4:N4')->getAlignment()
+                    $headerRow = $this->columnHeaderRow();
+                    $sheet->getStyle("A{$headerRow}:N{$headerRow}")->getFont()->setBold(true);
+                    $sheet->getStyle("A{$headerRow}:N{$headerRow}")->getAlignment()
                         ->setHorizontal('center')
                         ->setVertical('center');
 
-                    $sheet->getStyle('A4:N4')
+                    $sheet->getStyle("A{$headerRow}:N{$headerRow}")
                         ->getBorders()
                         ->getAllBorders()
                         ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-
-                    foreach (range('A', 'N') as $col) {
-                        $sheet->getColumnDimension($col)->setWidth($col === 'N' ? 24 : 16);
-                    }
                 }
 
                 $result[$report] = [
@@ -2872,18 +3005,15 @@ class ReportsController extends Controller
 
                 $spreadsheet = new Spreadsheet();
                 $sheet = $spreadsheet->getActiveSheet();
-                $sheet->setCellValue('A1', strtoupper(Carbon::parse($startDate)->format('F Y')));
-                $sheet->mergeCells('A1:T1');
-                $sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('A1')->getFont()->setBold(true);
-                $sheet->setCellValue('A3','ZONES');
-                $sheet->setCellValue('B3','RESIDENTIAL'); $sheet->mergeCells('B3:D3');
-                $sheet->setCellValue('E3','GOVERNMENT'); $sheet->mergeCells('E3:G3');
-                $sheet->setCellValue('H3','COMMERCIAL & INDUSTRIAL'); $sheet->mergeCells('H3:J3');
-                $sheet->setCellValue('K3','COMMERCIAL A'); $sheet->mergeCells('K3:M3');
-                $sheet->setCellValue('N3','COMMERCIAL B'); $sheet->mergeCells('N3:P3');
-                $sheet->setCellValue('Q3','COMMERCIAL C'); $sheet->mergeCells('Q3:S3');
-                $sheet->setCellValue('T3','TOTAL');
+                $this->addReportHeader($sheet, $report, $startDate, $endDate);
+                $sheet->setCellValue('A6','ZONES');
+                $sheet->setCellValue('B6','RESIDENTIAL'); $sheet->mergeCells('B6:D6');
+                $sheet->setCellValue('E6','GOVERNMENT'); $sheet->mergeCells('E6:G6');
+                $sheet->setCellValue('H6','COMMERCIAL & INDUSTRIAL'); $sheet->mergeCells('H6:J6');
+                $sheet->setCellValue('K6','COMMERCIAL A'); $sheet->mergeCells('K6:M6');
+                $sheet->setCellValue('N6','COMMERCIAL B'); $sheet->mergeCells('N6:P6');
+                $sheet->setCellValue('Q6','COMMERCIAL C'); $sheet->mergeCells('Q6:S6');
+                $sheet->setCellValue('T6','TOTAL');
                 $sheet->fromArray([[
                     '',
                     'NO.','CU.M','AMOUNT',
@@ -2893,9 +3023,9 @@ class ReportsController extends Controller
                     'NO.','CU.M','AMOUNT',
                     'NO.','CU.M','AMOUNT',
                     'TOTAL'
-                ]], null, 'A4');
+                ]], null, 'A7');
 
-                $row = 5;
+                $row = 8;
 
                 $totals = [
                     'res'=>['count'=>0,'cum'=>0,'amt'=>0],
@@ -2978,8 +3108,6 @@ class ReportsController extends Controller
                 $sheet->getStyle("A{$row}:T{$row}")->getFont()->setBold(true);
                 $sheet->getStyle("A{$row}:T{$row}")->getFont()->getColor()
                     ->setARGB(\PhpOffice\PhpSpreadsheet\Style\Color::COLOR_RED);
-                $sheet->getStyle('A1')->getAlignment()->setHorizontal('center');
-                $sheet->getStyle('A1')->getFont()->setBold(true);
 
 
                 $start = $row + 3;
@@ -3302,7 +3430,7 @@ class ReportsController extends Controller
 
                 $sheet->setCellValue("I{$r}", 'TOTAL');
                 $sheet->setCellValue("J{$r}", $totalDisc);
-                $sheet->getStyle("A3:T{$row}")
+                $sheet->getStyle("A6:T{$row}")
                     ->getBorders()->getAllBorders()
                     ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
 
@@ -3339,10 +3467,6 @@ class ReportsController extends Controller
                     ->getBorders()
                     ->getAllBorders()
                     ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-
-                foreach(range('A','T') as $col){
-                    $sheet->getColumnDimension($col)->setWidth($col === 'A' ? 18 : 14);
-                }
 
                 $result[$report] = [
                     'type' => 'formatted',
@@ -3501,6 +3625,7 @@ class ReportsController extends Controller
         fputcsv($handle, ['STA RITA WATER DISTRICT']);
         fputcsv($handle, [$reportName]);
         fputcsv($handle, [$this->reportPeriodHeading($startDate, $endDate)]);
+        fputcsv($handle, [$this->reportMonthLabel($startDate, $endDate)]);
         if (isset($rows[0])) {
             if ($rows[0] !== ['No Data Available']) {
                 fputcsv($handle, array_keys($rows[0]));
@@ -3522,27 +3647,28 @@ class ReportsController extends Controller
     $this->addReportHeader($sheet, $reportName, $startDate, $endDate);
 
     $headers = !empty($rows) ? array_keys($rows[0]) : [];
+    $headerRow = $this->columnHeaderRow();
+    $dataRow = $this->dataStartRow();
 
     if ($format === 'plain') {
         if (!empty($headers)) {
-            $sheet->fromArray([$headers], null, 'A4');
-            $lastHeaderCol = chr(64 + count($headers));
-            $sheet->getStyle("A4:{$lastHeaderCol}4")->getFont()->setBold(true);
-            $sheet->getStyle("A4:{$lastHeaderCol}4")
+            $sheet->fromArray([$headers], null, 'A' . $headerRow);
+            $lastHeaderCol = Coordinate::stringFromColumnIndex(count($headers));
+            $sheet->getStyle("A{$headerRow}:{$lastHeaderCol}{$headerRow}")->getFont()->setBold(true);
+            $sheet->getStyle("A{$headerRow}:{$lastHeaderCol}{$headerRow}")
                 ->getAlignment()->setHorizontal('center')->setVertical('center');
         } else {
-            $sheet->setCellValue('A4', 'No Data Found');
+            $sheet->setCellValue('A' . $headerRow, 'No Data Found');
         }
 
         if (!empty($rows)) {
-            $this->writeRowsInChunks($sheet, $rows, 5);
+            $this->writeRowsInChunks($sheet, $rows, $dataRow);
         }
 
-        $sheet->getDefaultColumnDimension()->setWidth(18);
         $sheet->getDefaultRowDimension()->setRowHeight(20);
         if (!empty($headers)) {
-            $lastCol = chr(64 + count($headers));
-            $sheet->getStyle("A4:{$lastCol}4")->getFill()
+            $lastCol = Coordinate::stringFromColumnIndex(count($headers));
+            $sheet->getStyle("A{$headerRow}:{$lastCol}{$headerRow}")->getFill()
                 ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
                 ->getStartColor()->setARGB('DDDDDD');
         }
@@ -3550,12 +3676,14 @@ class ReportsController extends Controller
 
     else {
         if (!empty($rows)) {
-            $sheet->fromArray([$headers], null, 'A4');
-            $this->writeRowsInChunks($sheet, $rows, 5);
+            $sheet->fromArray([$headers], null, 'A' . $headerRow);
+            $this->writeRowsInChunks($sheet, $rows, $dataRow);
         } else {
-            $sheet->setCellValue('A4', 'No Data Available');
+            $sheet->setCellValue('A' . $headerRow, 'No Data Available');
         }
     }
+
+    $this->finalizeSpreadsheet($spreadsheet);
 
     $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
 
