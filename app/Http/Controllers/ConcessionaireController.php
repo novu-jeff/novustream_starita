@@ -13,7 +13,9 @@ use App\Models\Bill;
 use App\Models\Reading;
 use App\Models\ServiceApplication;
 use App\Models\ConcessionerAccountLink;
+use App\Models\Discount;
 use App\Services\BillArrearsService;
+use App\Services\SeniorCitizenDiscountService;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
@@ -641,19 +643,14 @@ class ConcessionaireController extends Controller
 
         try {
             $client = $this->clientService::create($payload);
+            $seniorDiscounts = app(SeniorCitizenDiscountService::class);
             foreach ($payload['accounts'] as $account) {
 
                 if (!empty($account['has_sc_discount']) && $account['has_sc_discount'] == 1) {
-
-                    DB::table('discount')->insert([
-                        'account_no'       => $account['account_no'],
-                        'id_no'            => $account['sc_id_no'] ?? null,
-                        'discount_type_id' => 1,
-                        'effective_date'   => now()->toDateString(),
-                        'expired_date'     => now()->endOfYear()->toDateString(),
-                        'created_at'       => now(),
-                        'updated_at'       => now(),
-                    ]);
+                    $seniorDiscounts->grant(
+                        $account['account_no'],
+                        $account['sc_id_no'] ?? ($account['sc_discount']['id_no'] ?? null)
+                    );
                 }
             }
 
@@ -714,20 +711,59 @@ class ConcessionaireController extends Controller
         ]);
     }
 
+    public function renewSeniorDiscount(int $account)
+    {
+        $account = UserAccounts::findOrFail($account);
+        $discounts = app(SeniorCitizenDiscountService::class);
+
+        try {
+            $discount = $discounts->renew($account->account_no);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Senior citizen discount renewed through '
+                .Carbon::parse($discount->expired_date)->format('F j, Y')
+                .'. Existing bills were not changed.',
+            'discount' => [
+                'id_no' => $discount->id_no,
+                'effective_date' => $discount->effective_date,
+                'expired_date' => $discount->expired_date,
+            ],
+            'history' => $discounts->history($account->account_no),
+        ]);
+    }
+
     public function edit(int $id) {
 
         $data = $this->clientService::getData($id);
         $data?->loadMissing('serviceApplications.documents');
         $registrantId = request('registrant');
 
+        $seniorDiscounts = app(SeniorCitizenDiscountService::class);
         foreach ($data->accounts as $account) {
 
-            $hasSenior = DB::table('discount')
+            $discount = Discount::query()
                 ->where('account_no', $account->account_no)
-                ->where('discount_type_id', 1)
-                ->exists();
+                ->where('discount_type_id', SeniorCitizenDiscountService::TYPE_ID)
+                ->first();
 
-            $account->has_sc_discount = $hasSenior ? 1 : 0;
+            $account->has_sc_discount = $discount ? 1 : 0;
+            $account->setAttribute(
+                'senior_discount_active',
+                $discount
+                    ? Discount::isActiveOn($discount->effective_date, $discount->expired_date, now())
+                    : false
+            );
+            $account->setAttribute(
+                'senior_discount_history',
+                $seniorDiscounts->history($account->account_no)
+            );
         }
 
         $property_types = $this->propertyTypesService::getData();
@@ -1009,46 +1045,23 @@ class ConcessionaireController extends Controller
                     ]);
             }
 
+            $seniorDiscounts = app(SeniorCitizenDiscountService::class);
             foreach ($payload['accounts'] as $index => $account) {
 
                 $newAccountNo = $account['account_no'];
                 $oldAccountNo = $existingClient->accounts[$index]->account_no ?? null;
+                $idNo = $account['sc_id_no'] ?? ($account['sc_discount']['id_no'] ?? null);
 
                 if ((int)($account['has_sc_discount'] ?? 0) === 1) {
-
-                    DB::table('discount')->updateOrInsert(
-                        [
-                            'account_no' => $newAccountNo,
-                            'discount_type_id' => 1,
-                        ],
-                        [
-                            'id_no'          => $account['sc_id_no'] ?? null,
-                            'effective_date' => now(),
-                            'expired_date'   => now()->endOfYear()->toDateString(),
-                            'updated_at'     => now(),
-                        ]
-                    );
-
-                    // If account number changed, remove old senior row
                     if ($oldAccountNo && $oldAccountNo !== $newAccountNo) {
-                        DB::table('discount')
-                            ->where('account_no', $oldAccountNo)
-                            ->where('discount_type_id', 1)
-                            ->delete();
+                        $seniorDiscounts->moveAccount($oldAccountNo, $newAccountNo);
                     }
-
+                    $seniorDiscounts->grant($newAccountNo, $idNo);
                 } else {
-
-                    DB::table('discount')
-                        ->where('discount_type_id', 1)
-                        ->where(function ($q) use ($newAccountNo, $oldAccountNo) {
-                            $q->where('account_no', $newAccountNo);
-
-                            if ($oldAccountNo) {
-                                $q->orWhere('account_no', $oldAccountNo);
-                            }
-                        })
-                        ->delete();
+                    $seniorDiscounts->remove($newAccountNo);
+                    if ($oldAccountNo && $oldAccountNo !== $newAccountNo) {
+                        $seniorDiscounts->remove($oldAccountNo);
+                    }
                 }
             }
 

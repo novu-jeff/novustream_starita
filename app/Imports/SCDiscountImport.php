@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Models\SeniorDiscount;
+use App\Services\SeniorCitizenDiscountService;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\SkipsFailures;
@@ -76,11 +77,25 @@ class SCDiscountImport implements
                     'expired_date' => $expiredDate,
                     'discount_type_id' => $type,
                 ]);
+                app(SeniorCitizenDiscountService::class)->rememberImported(
+                    $accountNo,
+                    $idNo,
+                    $effectiveDate,
+                    $expiredDate,
+                    false
+                );
 
                 $this->updated++;
                 return null;
             }
 
+            app(SeniorCitizenDiscountService::class)->rememberImported(
+                $accountNo,
+                $idNo,
+                $effectiveDate,
+                $expiredDate,
+                true
+            );
             $this->inserted++;
             return new SeniorDiscount([
                 'account_no' => $accountNo,

@@ -2,108 +2,246 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Console\Command;
 use App\Models\Bill;
-use App\Models\BillBreakdown;
-use Carbon\Carbon;
+use App\Services\BillSettlementService;
 use App\Services\PaymentBreakdownService;
+use App\Services\PenaltyComputationService;
+use App\Services\PenaltyExemptionService;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+
 class ManagePenalties extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'app:manage-penalties';
+    protected $signature = 'app:manage-penalties
+        {--execute : Write penalty amounts. Omit this for a dry run.}
+        {--force : Required with --execute when APP_ENV is production.}
+        {--as-of= : Date to treat as today, Y-m-d, in the application timezone.}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Command description';
+    protected $description = 'Apply overdue penalties using the bill-posting formula. Dry-run unless --execute is passed.';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle()
-    {
+    public function handle(
+        PenaltyComputationService $computation,
+        PenaltyExemptionService $exemptions
+    ): int {
+        $execute = (bool) $this->option('execute');
+        $asOf = $this->asOf();
 
-        Bill::with('reading')
+        if ($execute && app()->environment('production') && ! $this->option('force')) {
+            $this->error('Refusing to write penalties in production without --force. Run a dry run first and review it.');
+
+            return self::FAILURE;
+        }
+
+        $penalties = PaymentBreakdownService::getPenalty();
+        if ($penalties === null || count($penalties) === 0) {
+            $this->warn('No penalty schedule rows found. Nothing to do.');
+
+            return self::SUCCESS;
+        }
+
+        $summary = [
+            'examined' => 0,
+            'would_apply' => 0,
+            'applied' => 0,
+            'skipped_paid' => 0,
+            'skipped_already_penalized' => 0,
+            'skipped_not_due' => 0,
+            'skipped_exempt' => 0,
+            'skipped_installment' => 0,
+            'skipped_no_tier' => 0,
+            'skipped_invalid_amount' => 0,
+            'skipped_no_account' => 0,
+            'skipped_covered_by_advance' => 0,
+        ];
+
+        $samples = [];
+
+        Bill::query()
+            ->with('reading')
             ->where('isPaid', false)
-            ->chunk(100, function ($bills) {
-                $paymentBreakdownService = new PaymentBreakdownService;
-                $penalties = $paymentBreakdownService::getPenalty();
-
-                $currentTimestamp = Carbon::parse('2025-06-12');
-
+            ->orderBy('id')
+            ->chunkById(100, function ($bills) use ($computation, $exemptions, $penalties, $asOf, $execute, &$summary, &$samples) {
                 foreach ($bills as $bill) {
+                    $summary['examined']++;
+                    $decision = $this->decide($bill, $computation, $exemptions, $penalties, $asOf);
 
-                    if ($bill->hasPenalty) {
-                        continue;
+                    if ($decision['apply']) {
+                        $summary['would_apply']++;
+                        if (count($samples) < 25) {
+                            $samples[] = $decision['sample'];
+                        }
+                        if ($execute) {
+                            $bill->update([
+                                'penalty' => number_format($decision['penalty'], 2, '.', ''),
+                                'amount_after_due' => number_format($decision['amount_after_due'], 2, '.', ''),
+                                'hasPenalty' => $decision['penalty'] > 0,
+                            ]);
+                            $summary['applied']++;
+                        }
+                    } else {
+                        $summary[$decision['counter']]++;
                     }
-
-                    $dueTimestamp = Carbon::parse($bill->due_date)->startOfDay();
-
-                    if ($currentTimestamp->lte($dueTimestamp)) {
-                        continue;
-                    }
-
-                    $dueCount = $currentTimestamp->diffInDays($dueTimestamp);
-
-                    $penalty = $this->findPenaltyForDueCount($penalties, $dueCount);
-
-                    if ($penalty === null) {
-                        continue; 
-                    }
-
-                    $basicCharge = (float) ($bill->total ?? 0) - (float) ($bill->previous_unpaid ?? 0);
-                    if ((float) ($bill->advances ?? 0) > $basicCharge) {
-                        continue;
-                    }
-
-                    $this->applyPenaltyToBill($bill, $penalty);
                 }
             });
+
+        $mode = $execute ? 'execute' : 'dry-run';
+        $this->info('Penalty '.$mode.' as of '.$asOf->toDateString().' ('.$asOf->timezoneName.').');
+        foreach ($summary as $key => $value) {
+            $this->line(str_replace('_', ' ', $key).': '.$value);
+        }
+
+        if ($samples !== []) {
+            $this->newLine();
+            $this->table(
+                ['reference', 'due', 'days', 'old penalty', 'new penalty', 'old after due', 'new after due'],
+                $samples
+            );
+        }
+
+        if (! $execute) {
+            $this->warn('Dry run only. No bills were updated. Pass --execute to write. Production also requires --force.');
+        }
+
+        Log::info('Penalty command finished', [
+            'mode' => $mode,
+            'as_of' => $asOf->toDateString(),
+            'examined' => $summary['examined'],
+            'would_apply' => $summary['would_apply'],
+            'applied' => $summary['applied'],
+            'skipped_exempt' => $summary['skipped_exempt'],
+            'skipped_already_penalized' => $summary['skipped_already_penalized'],
+        ]);
+
+        return self::SUCCESS;
+    }
+
+    private function asOf(): Carbon
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Manila');
+        $given = $this->option('as-of');
+
+        if ($given) {
+            return Carbon::parse($given, $timezone)->startOfDay();
+        }
+
+        return Carbon::now($timezone)->startOfDay();
     }
 
     /**
-     * Find the penalty range that fits the due count.
+     * @return array{apply: bool, counter: string, penalty?: float, amount_after_due?: float, sample?: array<int, string>}
      */
-    protected function findPenaltyForDueCount($penalties, int $dueCount)
+    private function decide(
+        Bill $bill,
+        PenaltyComputationService $computation,
+        PenaltyExemptionService $exemptions,
+        $penalties,
+        Carbon $asOf
+    ): array {
+        if ($bill->isPaid) {
+            return ['apply' => false, 'counter' => 'skipped_paid'];
+        }
+
+        if ($bill->isInstallment) {
+            return ['apply' => false, 'counter' => 'skipped_installment'];
+        }
+
+        $existingPenalty = BillSettlementService::numericBillAttribute($bill, 'penalty');
+        if ($bill->hasPenalty || $existingPenalty > 0) {
+            return ['apply' => false, 'counter' => 'skipped_already_penalized'];
+        }
+
+        if (empty($bill->due_date)) {
+            return ['apply' => false, 'counter' => 'skipped_not_due'];
+        }
+
+        try {
+            $due = Carbon::parse($bill->due_date, $asOf->timezoneName)->startOfDay();
+        } catch (\Throwable $e) {
+            return ['apply' => false, 'counter' => 'skipped_invalid_amount'];
+        }
+
+        if ($asOf->lte($due)) {
+            return ['apply' => false, 'counter' => 'skipped_not_due'];
+        }
+
+        $accountNo = trim((string) optional($bill->reading)->account_no);
+        if ($accountNo === '') {
+            return ['apply' => false, 'counter' => 'skipped_no_account'];
+        }
+
+        if ($exemptions->isExempt($accountNo, $asOf)) {
+            return ['apply' => false, 'counter' => 'skipped_exempt'];
+        }
+
+        $total = BillSettlementService::numericBillAttribute($bill, 'total');
+        $previous = BillSettlementService::numericBillAttribute($bill, 'previous_unpaid');
+        $discount = BillSettlementService::numericBillAttribute($bill, 'discount');
+        $advances = BillSettlementService::numericBillAttribute($bill, 'advances');
+        $basicCharge = round($total - $previous, 2);
+        if ($advances > $basicCharge) {
+            return ['apply' => false, 'counter' => 'skipped_covered_by_advance'];
+        }
+        if ($this->storedMoneyIsInvalid($bill, 'total') || $this->storedMoneyIsInvalid($bill, 'previous_unpaid') || $this->storedMoneyIsInvalid($bill, 'discount')) {
+            return ['apply' => false, 'counter' => 'skipped_invalid_amount'];
+        }
+
+        $dueCount = (int) $due->diffInDays($asOf);
+        $tier = $this->findPenaltyForDueCount($penalties, $dueCount);
+        if ($tier === null) {
+            return ['apply' => false, 'counter' => 'skipped_no_tier'];
+        }
+
+        $penalty = $computation->penaltyAmount(
+            $total,
+            $previous,
+            $discount,
+            (string) $tier->amount_type,
+            (float) $tier->amount
+        );
+        $amountAfterDue = $computation->amountAfterDue($total, $discount, $penalty);
+
+        return [
+            'apply' => true,
+            'counter' => 'would_apply',
+            'penalty' => $penalty,
+            'amount_after_due' => $amountAfterDue,
+            'sample' => [
+                (string) $bill->reference_no,
+                $due->toDateString(),
+                (string) $dueCount,
+                number_format($existingPenalty, 2, '.', ''),
+                number_format($penalty, 2, '.', ''),
+                number_format(BillSettlementService::numericBillAttribute($bill, 'amount_after_due'), 2, '.', ''),
+                number_format($amountAfterDue, 2, '.', ''),
+            ],
+        ];
+    }
+
+    /**
+     * A blank money column is zero. A non-numeric column is invalid.
+     */
+    private function storedMoneyIsInvalid(Bill $bill, string $key): bool
+    {
+        $raw = $bill->getAttributes()[$key] ?? null;
+        if ($raw === null || trim((string) $raw) === '') {
+            return false;
+        }
+
+        return ! is_numeric(str_replace([',', ' '], '', (string) $raw));
+    }
+
+    private function findPenaltyForDueCount($penalties, int $dueCount)
     {
         foreach ($penalties as $penalty) {
-            $from = (int) $penalty['due_from'];
-            $to = $penalty['due_to'] === '*' ? PHP_INT_MAX : (int) $penalty['due_to'];
+            $from = (int) $penalty->due_from;
+            $to = $penalty->due_to === '*' ? PHP_INT_MAX : (int) $penalty->due_to;
 
             if ($dueCount >= $from && $dueCount <= $to) {
                 return $penalty;
             }
         }
+
         return null;
     }
-
-    /**
-     * Apply penalty to a single bill.
-     */
-    protected function applyPenaltyToBill(Bill $bill, $penalty)
-    {
-        $amountPayable = $bill->amount;
-        $penaltyAmount = 0;
-
-        if (strtolower($penalty->amount_type) === 'percentage') {
-            $penaltyAmount = $amountPayable * ($penalty->amount);
-        } else {
-            $penaltyAmount = $penalty->amount;
-        }
-
-        $totalAmount = $amountPayable + $penaltyAmount;
-
-        $bill->update([
-            'amount_after_due' => $totalAmount,
-            'penalty' => $penaltyAmount,
-            'hasPenalty' => true,
-        ]);
-    }
-
 }

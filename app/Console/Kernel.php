@@ -25,6 +25,11 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(4)
             ->appendOutputTo($syncLog)
             ->runInBackground();
+
+        $schedule->command('senior-discounts:expire')
+            ->dailyAt('00:20')
+            ->withoutOverlapping()
+            ->appendOutputTo(storage_path('logs/senior-discounts.log'));
     }
 
     /**

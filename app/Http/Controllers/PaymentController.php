@@ -8,6 +8,7 @@ use App\Models\NovupayStaritaBill;
 use App\Services\AccountMailer;
 use App\Services\GenerateService;
 use App\Services\BillSettlementService;
+use App\Services\PartialPaymentAllocationService;
 use App\Services\MeterService;
 use App\Services\StaritaNovupayBillService;
 use App\Services\NovuPayCheckoutService;
@@ -687,6 +688,14 @@ class PaymentController extends Controller
     // 🧾 Compute arrears stack
     $arrearsStack = collect();
     $previousUnpaid = (float)($currentBill['previous_unpaid'] ?? 0);
+    $historicalBillChoices = [];
+    $currentBillModel = !empty($currentBill['id']) ? Bill::query()->find($currentBill['id']) : null;
+    $historicalFloorChoices = [];
+    if ($currentBillModel) {
+        $allocation = app(PartialPaymentAllocationService::class);
+        $historicalBillChoices = $allocation->historicalBillingChoices($currentBillModel);
+        $historicalFloorChoices = $allocation->historicalFloorChoices($currentBillModel);
+    }
     if ($previousUnpaid > 0) {
         $arrearsMonth = \Carbon\Carbon::parse($currentBill['bill_period_to'])
             ->subMonth()
@@ -754,7 +763,7 @@ class PaymentController extends Controller
         $q->where('account_no', $data['client']['account_no']);
     })->first();
 
-    return view('payments.pay', compact('data', 'reference_no', 'qr_code', 'arrearsStack', 'user', 'arrearsReceiptReference'))
+    return view('payments.pay', compact('data', 'reference_no', 'qr_code', 'arrearsStack', 'historicalBillChoices', 'historicalFloorChoices', 'user', 'arrearsReceiptReference'))
         ->with('systemFee', (float) config('payments.system_fee', 10));
 }
 
@@ -979,6 +988,70 @@ class PaymentController extends Controller
         }
 
         $remaining = $paymentAmount;
+
+        $payBillId = $payload['pay_bill_id'] ?? null;
+        $payBillId = is_numeric($payBillId) ? (int) $payBillId : 0;
+        $payAtOrBelow = !empty($payload['pay_at_or_below']);
+        $floorBillId = is_numeric($payload['pay_floor_bill_id'] ?? null) ? (int) $payload['pay_floor_bill_id'] : 0;
+        if ($payAtOrBelow && ($payArrearsOnly || $payPartialOnly || $payBillId > 0 || !empty($payload['for_advances']))) {
+            return back()->with('alert', [
+                'status' => 'error',
+                'message' => 'Choose only one payment allocation.',
+            ]);
+        }
+        $arrearsCents = (int) round(((float) $currentBill->previous_unpaid) * 100);
+        $paymentCents = (int) round($paymentAmount * 100);
+        if ($payBillId > 0 && ! ($arrearsCents > 0 && $paymentCents === $arrearsCents)) {
+            try {
+                $paidBill = app(PartialPaymentAllocationService::class)
+                    ->applyHistoricalBillingPayment($currentBill, $payBillId, $paymentAmount, 'cash');
+            } catch (\InvalidArgumentException|\RuntimeException $e) {
+                return back()->with('alert', [
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ]);
+            }
+
+            $paidPeriod = $paidBill->bill_period_to ?: $paidBill->bill_period_from;
+            $paidLabel = $paidPeriod ? \Carbon\Carbon::parse($paidPeriod)->format('F') : 'Selected';
+
+            app(AccountMailer::class)->notifyPaymentPosted($currentBill->fresh());
+
+            return back()->with('alert', [
+                'status' => 'success',
+                'message' => $paidLabel.' billing paid. Later bills were updated.',
+            ]);
+        }
+
+        if ($payAtOrBelow) {
+            try {
+                $floorResult = app(PartialPaymentAllocationService::class)
+                    ->applyHistoricalFloorPayment($currentBill, $floorBillId, $paymentAmount, 'cash');
+            } catch (\InvalidArgumentException|\RuntimeException $e) {
+                return back()->with('alert', [
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ]);
+            }
+
+            $paidBill = $floorResult['bill'];
+            $paidPeriod = $paidBill->bill_period_to ?: $paidBill->bill_period_from;
+            $paidLabel = $paidPeriod ? \Carbon\Carbon::parse($paidPeriod)->format('F') : 'Selected';
+            $advance = round((float) $floorResult['advance'], 2);
+            $message = $paidLabel.' billing paid.';
+            if ($advance > 0) {
+                $message .= ' PHP '.number_format($advance, 2).' was applied as an advance.';
+            } else {
+                $message .= ' Later bills were updated.';
+            }
+
+            app(AccountMailer::class)->notifyPaymentPosted($currentBill->fresh());
+
+            return back()->with('alert', [
+                'status' => 'success',
+                'message' => $message,
+            ]);
+        }
 
         if ($payArrearsOnly) {
 
