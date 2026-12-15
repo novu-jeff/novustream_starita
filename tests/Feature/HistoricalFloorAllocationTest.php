@@ -54,40 +54,46 @@ class HistoricalFloorAllocationTest extends TestCase
         $result = $this->allocator->applyHistoricalFloorPayment($december, $may->id, 3000);
 
         $this->assertMoney(2458.62, $result['settled']);
-        $this->assertMoney(541.38, $result['advance']);
+        $this->assertMoney(0, $result['advance']);
+        $this->assertMoney(3000, $result['partial']);
+        $this->assertSame(7, $result['later_count']);
         $this->assertSame(1, (int) $bills['march']->fresh()->isPaid);
         $this->assertSame(1, (int) $bills['april']->fresh()->isPaid);
-        $this->assertSame(1, (int) $may->fresh()->isPaid);
-        $this->assertMoney(2458.62, $may->fresh()->amount_paid);
-        $this->assertSame('DEC-4010', $may->fresh()->paid_by_reference_no);
+        $may->refresh();
+        $this->assertSame(1, (int) $may->isPaid);
+        $this->assertFalse((bool) $may->isPartial);
+        $this->assertNull($may->partial_payment);
+        $this->assertMoney(2458.62, $may->amount_paid);
+        $this->assertSame('DEC-4010', $may->paid_by_reference_no);
         $this->assertSame(1, (int) $bills['february']->fresh()->isPaid);
         $this->assertMoney(550, $bills['february']->fresh()->amount_paid);
 
         $june->refresh();
         $this->assertSame(0, (int) $june->isPaid);
         $this->assertTrue((bool) $june->isPartial);
-        $this->assertMoney(541.38, $june->partial_payment);
-        $this->assertMoney(541.38, $june->amount_paid);
+        $this->assertMoney(3000, $june->partial_payment);
+        $this->assertMoney(3000, $june->amount_paid);
         $this->assertMoney(79.30, $june->penalty);
-        $this->assertMoney(0, $june->previous_unpaid);
-        $this->assertMoney(793.00, $june->total);
-        $this->assertMoney(872.30, $june->amount);
-        $this->assertMoney(330.92, $this->allocator->ledgerOutstanding($june));
+        $this->assertMoney(2458.62, $june->previous_unpaid);
+        $this->assertMoney(3251.62, $june->total);
+        $this->assertMoney(3330.92, $june->amount);
         $this->assertFalse((bool) $june->isChangeForAdvancePayment);
         $this->assertSame(1, PartialPayment::where('reading_id', $june->reading_id)->count());
-        $this->assertMoney(541.38, PartialPayment::where('reading_id', $june->reading_id)->value('partial_payment'));
+        $this->assertMoney(3000, PartialPayment::where('reading_id', $june->reading_id)->value('partial_payment'));
+        $this->assertSame(0, PartialPayment::where('reading_id', $may->reading_id)->count());
+        $this->assertMoney(3000, $bills['july']->fresh()->partial_payment);
+        $this->assertMoney(72.90, $bills['july']->fresh()->penalty);
 
         $december->refresh();
         $this->assertSame(0, (int) $december->isPaid);
-        $this->assertNull($december->partial_payment);
-        $this->assertMoney(4586.82, $december->previous_unpaid);
-        $this->assertMoney(5411.82, $december->total);
-        $this->assertMoney(5494.32, $december->amount);
+        $this->assertMoney(7586.82, $december->previous_unpaid);
+        $this->assertMoney(8411.82, $december->total);
+        $this->assertMoney(8494.32, $december->amount);
         $this->assertMoney(82.50, $december->penalty);
-        $this->assertMoney(5411.82, $this->allocator->ledgerOutstanding($december));
-        $this->assertMoney(4586.82, BillBreakdown::where('bill_id', $december->id)->where('name', 'Previous Balance')->value('amount'));
-        $this->assertMoney(72.90, $bills['july']->fresh()->penalty);
-        $this->assertSame(0, PartialPayment::where('reading_id', $december->reading_id)->count());
+        $this->assertTrue((bool) $december->isPartial);
+        $this->assertMoney(3000, $december->partial_payment);
+        $this->assertMoney(7586.82, BillBreakdown::where('bill_id', $december->id)->where('name', 'Previous Balance')->value('amount'));
+        $this->assertSame(1, PartialPayment::where('reading_id', $december->reading_id)->count());
     }
 
     public function test_an_advance_that_covers_one_bill_continues_to_the_next(): void
@@ -127,17 +133,24 @@ class HistoricalFloorAllocationTest extends TestCase
         $result = $this->allocator->applyHistoricalFloorPayment($may, $march->id, 150);
 
         $this->assertMoney(100, $result['settled']);
-        $this->assertMoney(50, $result['advance']);
+        $this->assertMoney(0, $result['advance']);
+        $this->assertMoney(150, $result['partial']);
+        $this->assertSame(2, $result['later_count']);
+        $march->refresh();
         $april->refresh();
         $may->refresh();
-        $this->assertSame(1, (int) $april->isPaid);
-        $this->assertMoney(0, $april->change);
-        $this->assertFalse((bool) $april->isChangeForAdvancePayment);
+        $this->assertSame(1, (int) $march->isPaid);
+        $this->assertNull($march->partial_payment);
+        $this->assertMoney(100, $march->amount_paid);
+        $this->assertSame(0, (int) $april->isPaid);
+        $this->assertTrue((bool) $april->isPartial);
+        $this->assertMoney(150, $april->partial_payment);
+        $this->assertMoney(50, $april->penalty);
+        $this->assertMoney(100, $april->previous_unpaid);
         $this->assertSame(0, (int) $may->isPaid);
         $this->assertTrue((bool) $may->isPartial);
-        $this->assertMoney(0, $april->penalty);
-        $this->assertMoney(20, $may->partial_payment);
-        $this->assertMoney(30, $this->allocator->ledgerOutstanding($may));
+        $this->assertMoney(150, $may->partial_payment);
+        $this->assertMoney(180, $may->previous_unpaid);
         $this->assertFalse((bool) $may->isChangeForAdvancePayment);
     }
 
@@ -167,14 +180,23 @@ class HistoricalFloorAllocationTest extends TestCase
 
         $result = $this->allocator->applyHistoricalFloorPayment($april, $march->id, 180);
 
+        $march->refresh();
         $april->refresh();
         $this->assertMoney(100, $result['settled']);
-        $this->assertMoney(80, $result['advance']);
-        $this->assertSame(1, (int) $april->isPaid);
-        $this->assertMoney(0, $april->penalty);
-        $this->assertMoney(30, $april->change);
-        $this->assertTrue((bool) $april->isChangeForAdvancePayment);
-        $this->assertSame(0, PartialPayment::count());
+        $this->assertMoney(0, $result['advance']);
+        $this->assertMoney(180, $result['partial']);
+        $this->assertSame(1, $result['later_count']);
+        $this->assertSame(1, (int) $march->isPaid);
+        $this->assertNull($march->partial_payment);
+        $this->assertMoney(100, $march->amount_paid);
+        $this->assertSame(0, (int) $april->isPaid);
+        $this->assertTrue((bool) $april->isPartial);
+        $this->assertMoney(180, $april->partial_payment);
+        $this->assertMoney(5, $april->penalty);
+        $this->assertMoney(0, $april->change);
+        $this->assertFalse((bool) $april->isChangeForAdvancePayment);
+        $this->assertMoney(100, $april->previous_unpaid);
+        $this->assertSame(1, PartialPayment::where('reading_id', $april->reading_id)->count());
     }
 
     public function test_a_partial_bill_is_matched_on_its_remaining_balance_and_paid_history_is_kept(): void
@@ -223,11 +245,16 @@ class HistoricalFloorAllocationTest extends TestCase
 
         $this->allocator->applyHistoricalFloorPayment($may, $april->id, 260);
 
+        $april->refresh();
         $may->refresh();
         $this->assertSame(1, (int) $march->fresh()->isPaid);
-        $this->assertSame(1, (int) $april->fresh()->isPaid);
-        $this->assertMoney(35, $may->partial_payment);
+        $this->assertMoney(100, $march->fresh()->amount_paid);
+        $this->assertSame(1, (int) $april->isPaid);
+        $this->assertNull($april->partial_payment);
+        $this->assertMoney(400, $april->amount_paid);
+        $this->assertMoney(285, $may->partial_payment);
         $this->assertSame(0, (int) $may->isPaid);
+        $this->assertMoney(250, $may->previous_unpaid);
     }
 
     public function test_exact_historical_payment_and_ordinary_partial_payment_stay_unchanged(): void
@@ -264,9 +291,12 @@ class HistoricalFloorAllocationTest extends TestCase
             $this->assertStringContainsString('already paid', $e->getMessage());
         }
 
-        $this->assertMoney(541.38, $bills['june']->fresh()->partial_payment);
+        $this->assertMoney(3000, $bills['june']->fresh()->partial_payment);
         $this->assertSame(1, PartialPayment::where('reading_id', $bills['june']->reading_id)->count());
         $this->assertSame(1, (int) $bills['may']->fresh()->isPaid);
+        $this->assertNull($bills['may']->fresh()->partial_payment);
+        $this->assertMoney(3000, $bills['december']->fresh()->partial_payment);
+        $this->assertMoney(7586.82, $bills['december']->fresh()->previous_unpaid);
     }
 
     public function test_a_failed_allocation_rolls_back_bills_and_advances(): void

@@ -1037,12 +1037,11 @@ class PaymentController extends Controller
             $paidBill = $floorResult['bill'];
             $paidPeriod = $paidBill->bill_period_to ?: $paidBill->bill_period_from;
             $paidLabel = $paidPeriod ? \Carbon\Carbon::parse($paidPeriod)->format('F') : 'Selected';
-            $advance = round((float) $floorResult['advance'], 2);
-            $message = $paidLabel.' billing paid.';
-            if ($advance > 0) {
-                $message .= ' PHP '.number_format($advance, 2).' was applied as an advance.';
-            } else {
-                $message .= ' Later bills were updated.';
+            $partial = round((float) ($floorResult['partial'] ?? 0), 2);
+            $laterCount = (int) ($floorResult['later_count'] ?? 0);
+            $message = $paidLabel.' billing and earlier unpaid bills were paid.';
+            if ($partial > 0 && $laterCount > 0) {
+                $message .= ' PHP '.number_format($partial, 2).' was recorded as a partial on each later bill through the current bill.';
             }
 
             app(AccountMailer::class)->notifyPaymentPosted($currentBill->fresh());
