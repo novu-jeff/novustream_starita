@@ -47,7 +47,12 @@ class DashboardController extends Controller
 
         $paidQuery = $this->paidBillQuery($filters, $hasDate);
         $paid = (clone $paidQuery)
-            ->selectRaw('COALESCE(SUM(CAST(bill.amount_paid AS DECIMAL(15,2))), 0) as total_paid, COUNT(*) as total_transactions_count')
+            ->selectRaw("
+                COALESCE(SUM(CAST(bill.amount_paid AS DECIMAL(15,2))), 0) as total_paid,
+                COUNT(*) as total_transactions_count,
+                COALESCE(SUM(CASE WHEN bill.payment_method = 'online' THEN CAST(bill.amount_paid AS DECIMAL(15,2)) ELSE 0 END), 0) as online_amount,
+                COALESCE(SUM(CASE WHEN bill.payment_method = 'online' THEN 0 ELSE CAST(bill.amount_paid AS DECIMAL(15,2)) END), 0) as cash_amount
+            ")
             ->first();
 
         $unpaidQuery = $this->baseBillQuery($filters)->where('bill.isPaid', 0);
@@ -60,7 +65,12 @@ class DashboardController extends Controller
                     CAST(COALESCE(bill.previous_unpaid, 0) AS DECIMAL(15,2))
                     + CAST(COALESCE(bill.amount, 0) AS DECIMAL(15,2))
                     + CAST(COALESCE(bill.penalty, 0) AS DECIMAL(15,2))
-                ), 0) AS total_unpaid
+                ), 0) AS total_unpaid,
+                COUNT(*) AS unpaid_count,
+                SUM(CASE WHEN bill.isPartial = 1 THEN 1 ELSE 0 END) AS partial_count,
+                SUM(CASE WHEN bill.hasDisconnected = 1 THEN 1 ELSE 0 END) AS disconnected_count,
+                SUM(CASE WHEN bill.due_date IS NOT NULL AND bill.due_date < CURDATE() THEN 1 ELSE 0 END) AS overdue_count,
+                COALESCE(SUM(CAST(COALESCE(bill.penalty, 0) AS DECIMAL(15,2))), 0) AS unpaid_penalty
             ")
             ->first();
 
@@ -77,7 +87,14 @@ class DashboardController extends Controller
 
         $totalUnpaid = (float) ($unpaid->total_unpaid ?? 0);
         $totalPaid = (float) ($paid->total_paid ?? 0);
+        $paidCount = (int) ($paid->total_transactions_count ?? 0);
+        $shownBalance = $totalPaid + $totalUnpaid;
         $scope = $this->scopeLabel($filters);
+
+        $todayReadingsQuery = Reading::query()
+            ->where('isReRead', false)
+            ->whereDate('created_at', Carbon::today());
+        $this->applyZone($todayReadingsQuery, $filters, 'zone');
 
         $data = [
             'admins' => $users['admins'] ?? 0,
@@ -88,7 +105,18 @@ class DashboardController extends Controller
             'total_unpaid' => $totalUnpaid,
             'total_paid' => $totalPaid,
             'total_payments' => $totalPaid,
-            'total_transactions_count' => (int) ($paid->total_transactions_count ?? 0),
+            'total_transactions_count' => $paidCount,
+            'cash_amount' => (float) ($paid->cash_amount ?? 0),
+            'online_amount' => (float) ($paid->online_amount ?? 0),
+            'average_payment' => $paidCount > 0 ? $totalPaid / $paidCount : 0,
+            'collection_rate' => $shownBalance > 0 ? round(($totalPaid / $shownBalance) * 100, 1) : 0,
+            'unpaid_count' => (int) ($unpaid->unpaid_count ?? 0),
+            'partial_count' => (int) ($unpaid->partial_count ?? 0),
+            'disconnected_count' => (int) ($unpaid->disconnected_count ?? 0),
+            'overdue_count' => (int) ($unpaid->overdue_count ?? 0),
+            'unpaid_penalty' => (float) ($unpaid->unpaid_penalty ?? 0),
+            'active_concessionaires' => (int) User::where('isActive', 1)->count(),
+            'readings_today' => (int) $todayReadingsQuery->count(),
             'payment_method_count' => $paymentMethodCount,
             'paid_sub' => $scope,
             'unpaid_sub' => $hasDate || $filters['zone'] !== ''

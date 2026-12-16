@@ -1,10 +1,27 @@
 @extends('layouts.app')
 
 @section('content')
-    <main class="main">
+    <main class="main dashboard-water">
+        <div class="dashboard-water-scene" aria-hidden="true">
+            <span class="dash-bubble" style="--b-left: 6%; --b-size: 8px; --b-dur: 16s; --b-delay: 0s;"></span>
+            <span class="dash-bubble" style="--b-left: 18%; --b-size: 12px; --b-dur: 19s; --b-delay: 3s;"></span>
+            <span class="dash-bubble" style="--b-left: 78%; --b-size: 9px; --b-dur: 14s; --b-delay: 1s;"></span>
+            <span class="dash-bubble" style="--b-left: 90%; --b-size: 14px; --b-dur: 21s; --b-delay: 5s;"></span>
+            <div class="dash-waves dash-waves-top">
+                <svg class="dash-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 64C240 96 480 32 720 64s480 32 720 0 480-32 720 0 480 32 720 0V120H0Z" /></svg>
+                <svg class="dash-wave dash-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 78C240 46 480 104 720 78s480-26 720 0 480 26 720 0 480-26 720 0V120H0Z" /></svg>
+            </div>
+            <div class="dash-waves">
+                <svg class="dash-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 64C240 96 480 32 720 64s480 32 720 0 480-32 720 0 480 32 720 0V120H0Z" /></svg>
+                <svg class="dash-wave dash-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 78C240 46 480 104 720 78s480-26 720 0 480 26 720 0 480-26 720 0V120H0Z" /></svg>
+            </div>
+        </div>
         <div class="responsive-wrapper pt-0">
-            <div class="main-header">
-                <h1>Dashboard</h1>
+            <div class="main-header dashboard-water-enter">
+                <div>
+                    <span class="dashboard-kicker"><i class="bx bx-water" aria-hidden="true"></i> Sta. Rita Water District</span>
+                    <h1>Dashboard</h1>
+                </div>
                 <span class="dashboard-badge">{{ \Carbon\Carbon::now()->format('M d, Y \a\t h:i A') }}</span>
             </div>
 
@@ -67,70 +84,141 @@
                 </div>
             </form>
 
-            <div class="dashboard-stats-row">
-                <div class="stat-pill"><i class="bx bx-user"></i><span>{{ $data['admins'] ?? 0 }} Admins</span></div>
-                <div class="stat-pill"><i class="bx bx-group"></i><span>{{ $data['concessionaires'] ?? 0 }} Concessionaires</span></div>
-                <div class="stat-pill"><i class="bx bx-wrench"></i><span>{{ $data['technicians'] ?? 0 }} Technicians</span></div>
-                <div class="stat-pill"><i class="bx bx-receipt"></i><span>{{ $data['total_transactions_count'] ?? 0 }} Paid Bills</span></div>
-                <div class="stat-pill stat-pill--accent"><i class="bx bx-credit-card"></i><span>{{ $data['unique_online_payments'] ?? 0 }} Online Payments</span></div>
-                <div class="stat-pill stat-pill--accent"><i class="bx bx-log-in-circle"></i><span>{{ $data['concessionaire_accounts'] ?? 0 }} Concessionaire Accounts</span></div>
-            </div>
+            @php
+                $collectionRate = min(100, max(0, (float) ($data['collection_rate'] ?? 0)));
+                $overdueCount = (int) ($data['overdue_count'] ?? 0);
+                $disconnectedCount = (int) ($data['disconnected_count'] ?? 0);
+            @endphp
+            <div class="dash-layout">
+                <div class="dash-layout__side">
+                    <section class="dash-panel dash-share" aria-label="Collected share">
+                        <div class="dash-meter" style="--rate: {{ $collectionRate }};" aria-hidden="true">
+                            <span class="dash-meter__fill"></span>
+                            <span class="dash-meter__wave"></span>
+                        </div>
+                        <div>
+                            <p class="dash-hero__kicker">Collected share</p>
+                            <p class="dash-hero__rate">{{ number_format($collectionRate, 1) }}%</p>
+                            <p class="dash-hero__note">₱{{ number_format($data['total_paid'] ?? 0, 2) }} collected · ₱{{ number_format($data['total_unpaid'] ?? 0, 2) }} still open.</p>
+                        </div>
+                    </section>
 
-            <div class="dashboard-stats-grid">
-                <div class="stat-card stat-card--primary">
-                    <div class="stat-card__icon"><i class="bx bx-wallet"></i></div>
-                    <div class="stat-card__content">
-                        <span class="stat-card__label">{{ $data['collection_label'] ?? "Today's Collection" }}</span>
-                        <span class="stat-card__value">₱{{ number_format($data['today_paid'] ?? 0, 2) }}</span>
-                        <span class="stat-card__sub">{{ $data['collection_meta'] ?? (($data['today_count'] ?? 0).' transactions') }}</span>
+                    <div class="dash-kpis">
+                        <article class="dash-kpi">
+                            <i class="bx bx-wallet" aria-hidden="true"></i>
+                            @if($filters['date_from'] !== '' || $filters['date_to'] !== '')
+                                <span>Paid bills</span>
+                                <strong>{{ number_format($data['total_transactions_count'] ?? 0) }}</strong>
+                                <small>Bills paid in this period</small>
+                            @else
+                                <span>{{ $data['collection_label'] ?? "Today's Collection" }}</span>
+                                <strong>₱{{ number_format($data['today_paid'] ?? 0, 2) }}</strong>
+                                <small>{{ $data['collection_meta'] ?? '' }}</small>
+                            @endif
+                        </article>
+                        <article class="dash-kpi">
+                            <i class="bx bx-receipt" aria-hidden="true"></i>
+                            <span>Average payment</span>
+                            <strong>₱{{ number_format($data['average_payment'] ?? 0, 2) }}</strong>
+                            <small>Per paid bill</small>
+                        </article>
+                        <article class="dash-kpi">
+                            <i class="bx bx-file" aria-hidden="true"></i>
+                            <span>Open bills</span>
+                            <strong>{{ number_format($data['unpaid_count'] ?? 0) }}</strong>
+                            <small>Count of unpaid bills</small>
+                        </article>
+                        <article class="dash-kpi">
+                            <i class="bx bx-droplet" aria-hidden="true"></i>
+                            <span>Readings</span>
+                            <strong>{{ number_format($data['total_readings'] ?? 0) }}</strong>
+                            <small>{{ $data['readings_sub'] ?: 'All readings' }}</small>
+                        </article>
                     </div>
+
+                    <section class="dash-panel">
+                        <header class="dash-panel__head">
+                            <h3>Payment method</h3>
+                            <p>{{ $data['method_sub'] ?? 'Cash vs online' }}</p>
+                        </header>
+                        <div id="chartPaymentMethod"></div>
+                    </section>
                 </div>
-                <div class="stat-card stat-card--success">
-                    <div class="stat-card__icon"><i class="bx bx-check-circle"></i></div>
-                    <div class="stat-card__content">
-                        <span class="stat-card__label">Total Paid</span>
-                        <span class="stat-card__value">₱{{ number_format($data['total_paid'] ?? 0, 2) }}</span>
-                        @if(!empty($data['paid_sub']))
-                            <span class="stat-card__sub">{{ $data['paid_sub'] }}</span>
-                        @endif
-                    </div>
-                </div>
-                <div class="stat-card stat-card--warning">
-                    <div class="stat-card__icon"><i class="bx bx-time-five"></i></div>
-                    <div class="stat-card__content">
-                        <span class="stat-card__label">Unpaid Amount</span>
-                        <span class="stat-card__value">₱{{ number_format($data['total_unpaid'] ?? 0, 2) }}</span>
-                        @if(!empty($data['unpaid_sub']))
-                            <span class="stat-card__sub">{{ $data['unpaid_sub'] }}</span>
-                        @endif
-                    </div>
-                </div>
-                <div class="stat-card stat-card--info">
-                    <div class="stat-card__icon"><i class="bx bx-file"></i></div>
-                    <div class="stat-card__content">
-                        <span class="stat-card__label">Readings</span>
-                        <span class="stat-card__value">{{ number_format($data['total_readings'] ?? 0) }}</span>
-                        @if(!empty($data['readings_sub']))
-                            <span class="stat-card__sub">{{ $data['readings_sub'] }}</span>
-                        @endif
-                    </div>
-                </div>
-            </div>
-            
-            <div class="dashboard-charts-grid">
-                <div class="chart-card chart-card--wide">
-                    <div class="chart-card__header"><h3>Revenue Trend</h3><span class="chart-card__sub">{{ $data['revenue_sub'] ?? 'Last 12 months' }}</span></div>
-                    <div id="chartRevenue" class="chart-card__body"></div>
-                </div>
-                <div class="chart-card">
-                    <div class="chart-card__header"><h3>Payment Method</h3><span class="chart-card__sub">{{ $data['method_sub'] ?? 'Cash vs Online' }}</span></div>
-                    <div id="chartPaymentMethod" class="chart-card__body"></div>
-                </div>
-            </div>
-            <div class="dashboard-charts-grid">
-                <div class="chart-card chart-card--full">
-                    <div class="chart-card__header"><h3>{{ $data['zone_title'] ?? 'Readings by Zone' }}</h3><span class="chart-card__sub">{{ $data['zone_sub'] ?? 'This month' }}</span></div>
-                    <div id="chartZone" class="chart-card__body chart-card__body--tall"></div>
+
+                <div class="dash-layout__main">
+                    <section class="dash-panel">
+                        <header class="dash-panel__head">
+                            <h3>{{ $data['zone_title'] ?? 'Readings by zone' }}</h3>
+                            <p>{{ $data['zone_sub'] ?? 'This month' }}</p>
+                        </header>
+                        <div id="chartZone"></div>
+                    </section>
+                    <section class="dash-panel">
+                        <header class="dash-panel__head">
+                            <h3>Collection trend</h3>
+                            <p>{{ $data['revenue_sub'] ?? 'Last 12 months' }}</p>
+                        </header>
+                        <div id="chartRevenue"></div>
+                    </section>
+                    <section class="dash-panel">
+                        <header class="dash-panel__head">
+                            <h3>Billing activity</h3>
+                            <p>Open bills, accounts, and today's readings</p>
+                        </header>
+                        <div class="dash-table-wrap">
+                            <table class="dash-table">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Detail</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Overdue bills</td>
+                                        <td>{{ number_format($overdueCount) }}</td>
+                                        <td><span class="dash-status {{ $overdueCount > 0 ? 'is-watch' : 'is-clear' }}">{{ $overdueCount > 0 ? 'Needs attention' : 'Clear' }}</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Partial payments</td>
+                                        <td>{{ number_format($data['partial_count'] ?? 0) }}</td>
+                                        <td><span class="dash-status is-open">Open</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Penalties on open bills</td>
+                                        <td>₱{{ number_format($data['unpaid_penalty'] ?? 0, 2) }}</td>
+                                        <td><span class="dash-status is-open">Open</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Disconnected with a balance</td>
+                                        <td>{{ number_format($disconnectedCount) }}</td>
+                                        <td><span class="dash-status {{ $disconnectedCount > 0 ? 'is-watch' : 'is-clear' }}">{{ $disconnectedCount > 0 ? 'Needs attention' : 'Clear' }}</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Active concessionaires</td>
+                                        <td>{{ number_format($data['active_concessionaires'] ?? 0) }} of {{ number_format($data['concessionaires'] ?? 0) }}</td>
+                                        <td><span class="dash-status is-clear">Active</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Readings entered today</td>
+                                        <td>{{ number_format($data['readings_today'] ?? 0) }}</td>
+                                        <td><span class="dash-status is-open">Today</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Portal-ready accounts</td>
+                                        <td>{{ number_format($data['concessionaire_accounts'] ?? 0) }}</td>
+                                        <td><span class="dash-status is-clear">Ready</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>Staff</td>
+                                        <td>{{ number_format($data['admins'] ?? 0) }} admins · {{ number_format($data['technicians'] ?? 0) }} technicians</td>
+                                        <td><span class="dash-status is-clear">On record</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
                 </div>
             </div>
         </div>
@@ -141,19 +229,21 @@
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const revenueOptions = { series: [{ name: 'Collection (₱)', data: @json($data['chart_monthly_data'] ?? []) }], chart: { type: 'area', height: 320, fontFamily: 'Be Vietnam Pro, sans-serif', toolbar: { show: false } }, colors: ['#434ce8'], fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } }, dataLabels: { enabled: false }, stroke: { curve: 'smooth', width: 2 }, xaxis: { categories: @json($data['chart_monthly_labels'] ?? []), labels: { style: { fontSize: '11px' } } }, yaxis: { labels: { formatter: function(v) { return '₱' + (v >= 1000 ? (v/1000).toFixed(1) + 'k' : v); } } }, grid: { borderColor: '#eff1f6', strokeDashArray: 4 }, tooltip: { y: { formatter: function(v) { return '₱' + v.toLocaleString('en-PH', {minimumFractionDigits: 2}); } } } };
+    const revenueOptions = { series: [{ name: 'Collection (₱)', data: @json($data['chart_monthly_data'] ?? []) }], chart: { type: 'area', height: 260, fontFamily: 'Be Vietnam Pro, sans-serif', toolbar: { show: false }, animations: { easing: 'easeinout', speed: 700 } }, colors: ['#32667e'], fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.02 } }, dataLabels: { enabled: false }, stroke: { curve: 'smooth', width: 2.5 }, xaxis: { categories: @json($data['chart_monthly_labels'] ?? []), labels: { style: { fontSize: '11px', colors: '#7b8d98' } } }, yaxis: { labels: { style: { colors: '#7b8d98' }, formatter: function (value) { return '₱' + Math.round(Number(value) || 0).toLocaleString('en-PH'); } } }, grid: { borderColor: '#eef3f6', strokeDashArray: 4 }, tooltip: { y: { formatter: function(v) { return '₱' + v.toLocaleString('en-PH', {minimumFractionDigits: 2}); } } } };
     new ApexCharts(document.querySelector('#chartRevenue'), revenueOptions).render();
-    const onlineCount = {{ (int) ($data['payment_method_count']['online'] ?? 0) }};
-    const cashCount = Math.max(0, {{ (int) ($data['total_transactions_count'] ?? 0) }} - onlineCount);
+    const cashAmount = {{ json_encode((float) ($data['cash_amount'] ?? 0)) }};
+    const onlineAmount = {{ json_encode((float) ($data['online_amount'] ?? 0)) }};
     const paymentSeries = [];
     const paymentLabels = [];
     const paymentColors = [];
-    if (cashCount > 0) { paymentSeries.push(cashCount); paymentLabels.push('Cash'); paymentColors.push('#00d084'); }
-    if (onlineCount > 0) { paymentSeries.push(onlineCount); paymentLabels.push('Online'); paymentColors.push('#434ce8'); }
-    if (paymentSeries.length > 0) { new ApexCharts(document.querySelector('#chartPaymentMethod'), { series: paymentSeries, chart: { type: 'donut', height: 280 }, labels: paymentLabels, colors: paymentColors, legend: { position: 'bottom' }, plotOptions: { pie: { donut: { size: '65%', labels: { show: true, total: { show: true } } } } } }).render(); } else { document.querySelector('#chartPaymentMethod').innerHTML = '<div class="chart-empty"><span>No paid transactions yet</span></div>'; }
+    if (cashAmount > 0) { paymentSeries.push(cashAmount); paymentLabels.push('Cash'); paymentColors.push('#9fd4ea'); }
+    if (onlineAmount > 0) { paymentSeries.push(onlineAmount); paymentLabels.push('Online'); paymentColors.push('#32667e'); }
+    const peso = function (value) { return '₱' + Number(value).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    if (paymentSeries.length > 0) { new ApexCharts(document.querySelector('#chartPaymentMethod'), { series: paymentSeries, chart: { type: 'donut', height: 250, fontFamily: 'Be Vietnam Pro, sans-serif' }, labels: paymentLabels, colors: paymentColors, legend: { position: 'bottom', fontSize: '12px' }, dataLabels: { enabled: true, formatter: function (value) { return Math.round(value) + '%'; } }, tooltip: { y: { formatter: peso } }, plotOptions: { pie: { donut: { size: '68%' } } } }).render(); } else { document.querySelector('#chartPaymentMethod').innerHTML = '<div class="chart-empty"><span>No paid transactions yet</span></div>'; }
     const zoneData = @json($data['chart_zone_data'] ?? []);
     const zoneHorizontal = @json($data['chart_zone_horizontal'] ?? true);
-    if (zoneData.length > 0) { new ApexCharts(document.querySelector('#chartZone'), { series: [{ name: 'Readings', data: zoneData }], chart: { type: 'bar', height: 320 }, colors: ['#434ce8'], plotOptions: { bar: { borderRadius: 4, horizontal: zoneHorizontal, barHeight: '60%', columnWidth: '55%' } }, dataLabels: { enabled: true }, xaxis: { categories: @json($data['chart_zone_labels'] ?? []), labels: { style: { fontSize: '11px' } } }, grid: { borderColor: '#eff1f6', strokeDashArray: 4 } }).render(); } else { document.querySelector('#chartZone').innerHTML = '<div class="chart-empty"><span>No readings for this period</span></div>'; }
+    const zoneColors = ['#d7eef6', '#b7dff0', '#7ec3e0', '#4aa3c8', '#32667e', '#234b5b', '#8ecae6', '#5fa8c7'];
+    if (zoneData.length > 0) { new ApexCharts(document.querySelector('#chartZone'), { series: [{ name: 'Readings', data: zoneData }], chart: { type: 'bar', height: 260, toolbar: { show: false }, animations: { easing: 'easeinout', speed: 700 }, fontFamily: 'Be Vietnam Pro, sans-serif' }, colors: zoneColors, plotOptions: { bar: { distributed: true, borderRadius: 8, horizontal: zoneHorizontal, barHeight: '62%', columnWidth: '48%' } }, dataLabels: { enabled: false }, legend: { show: false }, xaxis: { categories: @json($data['chart_zone_labels'] ?? []), labels: { style: { fontSize: '11px', colors: '#7b8d98' } } }, yaxis: { labels: { style: { colors: '#7b8d98' } } }, grid: { borderColor: '#eef3f6', strokeDashArray: 4 }, tooltip: { y: { formatter: function (value) { return Number(value).toLocaleString('en-PH') + ' readings'; } } } }).render(); } else { document.querySelector('#chartZone').innerHTML = '<div class="chart-empty"><span>No readings for this period</span></div>'; }
 
     const filterForm = document.getElementById('dashboardFilters');
     const filterFields = document.getElementById('dashboardFilterFields');

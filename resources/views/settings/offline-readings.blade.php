@@ -243,7 +243,7 @@
                     showCancelButton: true,
                     confirmButtonText: 'Run Merge',
                     cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#0d6efd'
+                    confirmButtonColor: '#32667e'
                 })
                     .then(function (result) {
                         if (!result.isConfirmed) return;

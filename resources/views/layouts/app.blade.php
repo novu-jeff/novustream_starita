@@ -24,7 +24,7 @@
     <!-- Scripts -->
     @vite(['resources/sass/app.scss', 'resources/sass/dashboard.scss', 'resources/js/app.js'])
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#004aad">
+    <meta name="theme-color" content="#32667e">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
 
 </head>
@@ -32,7 +32,7 @@
     @if(auth()->user() && auth()->user()->user_type === 'technician')
         <div id="connection-status"
             style="display:flex;justify-content:center;align-items:center;gap:8px;
-                    background:#004aad;color:white;text-align:center;
+                    background:#32667e;color:white;text-align:center;
                     padding:6px 10px;font-weight:600;position:sticky;top:0;z-index:9999;">
             <span id="status-dot"
                 style="width:10px;height:10px;border-radius:50%;background:#4caf50;
@@ -51,7 +51,7 @@
         if (navigator.onLine) {
         dot.style.background = '#4caf50'; // green
         text.textContent = 'Online';
-        bar.style.background = '#004aad';
+        bar.style.background = '#32667e';
         } else {
         dot.style.background = '#ff9800'; // orange
         text.textContent = 'Offline - Readings will sync later';
@@ -65,6 +65,12 @@
     });
     </script>
     <div id="app">
+        <div class="app-water-scene" aria-hidden="true">
+            <div class="app-water-waves">
+                <svg class="nav-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 64C240 96 480 32 720 64s480 32 720 0 480-32 720 0 480 32 720 0V120H0Z" /></svg>
+                <svg class="nav-wave nav-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 78C240 46 480 104 720 78s480-26 720 0 480 26 720 0 480-26 720 0V120H0Z" /></svg>
+            </div>
+        </div>
         <main>
             @include('layouts.navbar')
             @yield('content')

@@ -3,7 +3,8 @@
 @section('content')
 
 <div class="login register-page">
-    <div class="container right-panel-active" id="container">
+    @include('auth.partials.water-scene', ['variant' => 'page'])
+    <div class="container right-panel-active auth-card-enter" id="container">
         <div class="form-container sign-up-container">
             <form id="registerForm" method="POST" action="{{ route('auth.register.store') }}" enctype="multipart/form-data" novalidate>
                 @csrf
@@ -52,7 +53,7 @@
                 <input type="hidden" name="data_privacy_consent" id="data_privacy_consent" value="">
                 <div class="register-form-heading">
                     <div class="register-form-brand">
-                        <img class="mobile-logo" src="{{ asset('images/client1nobg.png') }}" alt="Sta. Rita Water District">
+                        <img class="mobile-logo water-fade-in" src="{{ asset('images/client1nobg.png') }}" alt="Sta. Rita Water District">
                         <div>
                             <div class="register-step-label"><span>STEP 2 OF 2</span><span>Account details</span></div>
                             <h1 class="text-uppercase">Create your online account</h1>
@@ -904,7 +905,7 @@
     .register-page #registerAlert { font-size: .82rem; line-height: 1.45; }
 
     @media (max-width: 650px) {
-        .login.register-page { padding: .75rem; }
+        .login.register-page { padding: 5rem .75rem .75rem; }
         .login.register-page .container#container { border-radius: 1rem; }
         .register-page .sign-up-container form { padding: 1.25rem; }
         .register-page .account-type-options { grid-template-columns: 1fr; }
@@ -927,6 +928,10 @@
         .register-page .register-document-grid { grid-template-columns: 1fr; }
         .register-page .register-section-heading { grid-column: auto; }
         .register-page .recaptcha-wrapper .g-recaptcha { transform: scale(.78); }
+    }
+
+    @media (max-width: 760px) {
+        .login.register-page { padding-top: 5rem; }
     }
 
     @media (max-width: 380px) {

@@ -1224,7 +1224,7 @@ export default {
     width: min(100%, 850px);
     max-height: min(92vh, 900px);
     overflow-y: auto;
-    border: 1px solid #d6e5f3;
+    border: 1px solid #d5e6ee;
     border-radius: 10px;
     background: #fff;
     box-shadow: 0 24px 70px rgba(8, 31, 57, 0.3);
@@ -1239,7 +1239,7 @@ export default {
   }
 
   .activation-review-header {
-    border-bottom: 1px solid #e6edf4;
+    border-bottom: 1px solid #e6eef3;
   }
 
   .activation-review-avatar {
@@ -1248,14 +1248,14 @@ export default {
     aspect-ratio: 1;
     place-items: center;
     border-radius: 50%;
-    background: #e7f2ff;
-    color: #1672e8;
+    background: #e8f4f8;
+    color: #32667e;
     font-size: 1.6rem;
   }
 
   .activation-review-header h2 {
     margin: 0;
-    color: #123b70;
+    color: #173643;
     font-size: 1.25rem;
     font-weight: 700;
   }
@@ -1274,7 +1274,7 @@ export default {
 
   .activation-review-section {
     overflow: hidden;
-    border: 1px solid #cfe2f5;
+    border: 1px solid #d5e6ee;
     border-radius: 7px;
     background: #fbfdff;
   }
@@ -1285,8 +1285,8 @@ export default {
     gap: 0.55rem;
     margin: 0;
     padding: 0.65rem 0.8rem;
-    background: #eff7ff;
-    color: #164b87;
+    background: #e8f4f8;
+    color: #173643;
     font-size: 0.95rem;
     font-weight: 700;
   }
@@ -1316,7 +1316,7 @@ export default {
     gap: 0.5rem;
     min-width: 0;
     padding-right: 0.45rem;
-    border-right: 1px solid #d5e7f8;
+    border-right: 1px solid #d5e6ee;
   }
 
   .activation-reading-metric:last-child {
@@ -1325,7 +1325,7 @@ export default {
 
   .activation-reading-metric > i {
     flex: 0 0 auto;
-    color: #1672e8;
+    color: #32667e;
     font-size: 1.25rem;
   }
 
@@ -1344,31 +1344,31 @@ export default {
   .activation-review-grid strong,
   .activation-reading-metric strong {
     overflow-wrap: anywhere;
-    color: #163f71;
+    color: #173643;
     font-size: 0.88rem;
     font-weight: 600;
   }
 
   .reading-section {
-    border-color: #b9dafa;
+    border-color: #b7d3df;
   }
 
   .reading-section h3 {
-    background: #eaf5ff;
+    background: #e8f4f8;
   }
 
   .activation-reading-edit {
     margin: 0 0.75rem 0.75rem;
     padding: 0.65rem 0.75rem;
-    border: 1px solid #cfe2f5;
+    border: 1px solid #d5e6ee;
     border-radius: 6px;
-    background: #f2f8fe;
-    color: #164b87;
+    background: #f4fafc;
+    color: #173643;
     font-size: 0.8rem;
   }
 
   .activation-reading-edit .form-check-input {
-    border-color: #1672e8;
+    border-color: #32667e;
   }
 
   .activation-reading-edit small {
@@ -1422,12 +1422,12 @@ export default {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    color: #164b87;
+    color: #173643;
     font-size: 0.8rem;
   }
 
   .activation-unpaid-choice input {
-    accent-color: #1672e8;
+    accent-color: #32667e;
   }
 
   .activation-balance-inputs {
@@ -1534,7 +1534,7 @@ export default {
 
   .activation-review-footer {
     justify-content: flex-end;
-    border-top: 1px solid #e6edf4;
+    border-top: 1px solid #e6eef3;
   }
 
   @media (max-width: 575px) {
@@ -1555,7 +1555,7 @@ export default {
     .activation-reading-metric:nth-child(3),
     .activation-reading-metric:nth-child(4) {
       padding-top: 0.45rem;
-      border-top: 1px solid #d5e7f8;
+      border-top: 1px solid #d5e6ee;
     }
 
     .activation-review-header,
@@ -1598,9 +1598,9 @@ export default {
 
   .senior-history {
     overflow: hidden;
-    border: 1px solid #d6e4f2;
+    border: 1px solid #d5e6ee;
     border-radius: 8px;
-    background: #f8fbfe;
+    background: #f4fafc;
   }
 
   .senior-history-head {
@@ -1625,7 +1625,7 @@ export default {
   .senior-history-chevron {
     flex: 0 0 auto;
     margin-top: 0.1rem;
-    color: #1672e8;
+    color: #32667e;
     font-size: 1.25rem;
   }
 
@@ -1636,7 +1636,7 @@ export default {
   }
 
   .senior-history-title {
-    color: #164b87;
+    color: #173643;
     font-weight: 700;
   }
 

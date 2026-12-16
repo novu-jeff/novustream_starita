@@ -3,12 +3,13 @@
 @section('content')
 
 <div class="login auth-login-page">
-    <div class="container" id="container">
+    @include('auth.partials.water-scene', ['variant' => 'page'])
+    <div class="container auth-card-enter" id="container">
         <div class="form-container sign-in-container" style="padding: 0;">
-            <form method="POST" action="{{ route('auth.login') }}">
+            <form id="loginForm" method="POST" action="{{ route('auth.login') }}">
                 @csrf
                 <div class="auth-form-content">
-                    <div class="auth-mobile-brand">
+                    <div class="auth-mobile-brand water-fade-in">
                         <img src="{{ asset(config('app.product') === 'novustream' ? 'images/client1nobg.png' : 'images/novusurgelogo.png') }}" alt="{{ config('app.name') }}">
                     </div>
                     <span class="auth-eyebrow">Welcome back</span>
@@ -61,7 +62,8 @@
         <div class="overlay-container">
             <div class="overlay">
                 <div class="overlay-panel overlay-right">
-                    <div class="auth-brand-lockup">
+                    @include('auth.partials.water-scene', ['variant' => 'panel'])
+                    <div class="auth-brand-lockup water-fade-in">
                         <img src="{{ asset(config('app.product') === 'novustream' ? 'images/client1nobg.png' : 'images/novusurgelogo.png') }}" alt="{{ config('app.name') }}" style="scale: 1.2;">
                     </div>
                     <span class="auth-side-eyebrow"><i class="bx bx-water" aria-hidden="true"></i> Your water account, made simple</span>
@@ -235,6 +237,11 @@
   </div>
 </div>
 
+@include('auth.partials.water-loader', [
+    'loaderTitle' => 'Signing you in',
+    'loaderNote' => 'Please wait. On a slow connection this stays up until sign-in finishes.',
+])
+
 <style>
     .auth-login-page {
         --auth-primary: var(--module-blue, #32667e);
@@ -395,6 +402,10 @@
     .auth-login-page .overlay-left { display: none; }
     .auth-login-page .auth-brand-lockup { display: grid; place-items: center; width: 100%; min-height: 200px; margin-bottom: 1.5rem; }
     .auth-login-page .auth-brand-lockup img { display: block; width: min(100%, 270px); max-height: 140px; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,.12)); }
+    .auth-login-page .water-scene-page .water-waves { height: 168px; }
+    .auth-login-page .water-scene-page .water-waves-top { height: 132px; }
+    .auth-login-page .water-scene-panel .water-waves { height: 96px; }
+    .auth-login-page .water-scene-panel .water-waves-top { height: 72px; }
     .auth-login-page .auth-side-eyebrow { color: #c7e7ef; font-size: .68rem; letter-spacing: .09em; }
     .auth-login-page .auth-side-eyebrow i { font-size: 1.1rem; }
     .auth-login-page .overlay-right h2 { margin: .8rem 0 .6rem; color: #fff; font-size: clamp(1.7rem, 3vw, 2.25rem); font-weight: 760; letter-spacing: -.045em; line-height: 1.15; text-transform: none; }
@@ -403,7 +414,7 @@
     .auth-login-page .auth-benefits li { display: flex; align-items: center; gap: .75rem; color: rgba(255,255,255,.92); font-size: .82rem; font-weight: 600; }
     .auth-login-page .auth-benefits i { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: rgba(255,255,255,.1); color: #d1edf3; font-size: 1.1rem; }
     @media (max-width: 760px) {
-        .auth-login-page { min-height: 100svh; padding: 1rem; }
+        .auth-login-page { min-height: 100svh; padding: 5.25rem 1rem 1rem; }
         .auth-login-page .container#container { display: block; width: min(100%, 480px); min-height: 0; border-radius: 1.2rem; }
         .auth-login-page .sign-in-container { width: 100%; }
         .auth-login-page form { min-height: 0; padding: clamp(1.5rem, 7vw, 2.5rem); }
@@ -614,6 +625,126 @@
             modalTrigger.remove();
         }
     });
+</script>
+@include('auth.partials.water-loader-script')
+<script>
+    (function () {
+        const form = document.getElementById('loginForm');
+        const loader = document.getElementById('water-login-loader');
+        if (!form || !loader || !window.WaterFill) return;
+
+        const fill = window.WaterFill(loader);
+        let busy = false;
+
+        window.addEventListener('pageshow', function () {
+            busy = false;
+            fill.hide();
+            const button = form.querySelector('.auth-submit');
+            if (button) button.disabled = false;
+        });
+
+        form.addEventListener('submit', async function (event) {
+            if (!form.checkValidity()) return;
+            event.preventDefault();
+            if (busy) return;
+
+            busy = true;
+            const button = form.querySelector('.auth-submit');
+            if (button) button.disabled = true;
+            fill.start();
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                    redirect: 'follow',
+                    headers: { 'Accept': 'text/html' }
+                });
+
+                if (!response.ok) {
+                    showFormAlert(response.status === 419
+                        ? 'Your sign-in session expired. Refresh the page and try again.'
+                        : 'Sign-in could not be completed. Please try again.');
+                    await fill.untilReady();
+                    finish();
+                    return;
+                }
+
+                const finalUrl = new URL(response.url, window.location.href);
+                const loginUrl = new URL(form.action, window.location.href);
+                if (finalUrl.origin === loginUrl.origin && finalUrl.pathname === loginUrl.pathname) {
+                    applyLoginPage(await response.text());
+                    await fill.untilReady();
+                    finish();
+                    return;
+                }
+
+                await fill.complete();
+                window.location.assign(response.url);
+            } catch (error) {
+                showFormAlert('The connection was interrupted. Check your internet and try again.');
+                await fill.untilReady();
+                finish();
+            }
+        });
+
+        function finish() {
+            busy = false;
+            fill.hide();
+            const button = form.querySelector('.auth-submit');
+            if (button) button.disabled = false;
+        }
+
+        function clearLoginFeedback() {
+            form.querySelectorAll('.invalid-feedback, .alert').forEach(function (node) { node.remove(); });
+            form.querySelectorAll('.is-invalid').forEach(function (node) { node.classList.remove('is-invalid'); });
+        }
+
+        function showFormAlert(message) {
+            clearLoginFeedback();
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-danger auth-inline-alert';
+            alert.setAttribute('role', 'alert');
+            alert.textContent = message;
+            form.querySelector('.auth-form-description').insertAdjacentElement('afterend', alert);
+        }
+
+        function applyLoginPage(html) {
+            const returned = new DOMParser().parseFromString(html, 'text/html');
+            const returnedForm = returned.getElementById('loginForm');
+            clearLoginFeedback();
+            if (!returnedForm) {
+                showFormAlert('Sign-in could not be completed. Please try again.');
+                return;
+            }
+
+            const returnedEmail = returned.getElementById('login-email');
+            const email = document.getElementById('login-email');
+            if (returnedEmail && email) email.value = returnedEmail.value;
+
+            let anchor = form.querySelector('.auth-form-description');
+            returnedForm.querySelectorAll('.auth-form-content > .alert').forEach(function (alert) {
+                anchor.insertAdjacentElement('afterend', alert.cloneNode(true));
+                anchor = anchor.nextElementSibling;
+            });
+
+            ['login-email', 'login-password'].forEach(function (id) {
+                const source = returned.getElementById(id);
+                const current = document.getElementById(id);
+                if (!source || !current) return;
+                if (source.classList.contains('is-invalid')) current.classList.add('is-invalid');
+                const sourceWrap = source.closest('.auth-input-wrap');
+                const feedback = sourceWrap && sourceWrap.nextElementSibling;
+                if (feedback && feedback.classList.contains('invalid-feedback')) {
+                    current.closest('.auth-input-wrap').insertAdjacentElement('afterend', feedback.cloneNode(true));
+                }
+            });
+
+            const firstInvalid = form.querySelector('.is-invalid');
+            if (firstInvalid) firstInvalid.focus();
+        }
+    })();
 </script>
 @endsection
 

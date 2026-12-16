@@ -558,9 +558,9 @@
                                             <button type="submit" id="cashPaymentButton" class="btn btn-primary" name="payment_type" value="cash">
                                                 <i class="bx bx-money me-1" aria-hidden="true"></i> Pay Cash
                                             </button>
-                                            <a href="{{ route('payments.novupay.checkout', ['reference_no' => $reference_no]) }}" class="btn btn-outline-primary">
+                                            <!-- <a href="{{ route('payments.novupay.checkout', ['reference_no' => $reference_no]) }}" class="btn btn-outline-primary">
                                                 <i class="bx bx-qr me-1" aria-hidden="true"></i> Pay Online
-                                            </a>
+                                            </a> -->
                                         </div>
                                     </div>
                                 </section>

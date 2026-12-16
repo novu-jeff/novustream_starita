@@ -194,12 +194,12 @@
 
 <style>
     main.main {
-        --pay-blue: #1769f5;
-        --pay-blue-dark: #1247a8;
-        --pay-blue-soft: #edf5ff;
-        --pay-blue-border: #d6e6ff;
-        --pay-text: #142b52;
-        --pay-muted: #7184a5;
+        --pay-blue: #32667e;
+        --pay-blue-dark: #234b5b;
+        --pay-blue-soft: #e8f4f8;
+        --pay-blue-border: #d5e6ee;
+        --pay-text: #173643;
+        --pay-muted: #7b8d98;
         color: var(--pay-text);
     }
     main.main .responsive-wrapper { max-width: 1800px; margin: 0 auto; padding: 0 1rem; }
@@ -207,30 +207,30 @@
     main.main .main-header h1 { color: var(--pay-text); font-size: clamp(1.65rem, 2.5vw, 2.2rem); font-weight: 750; letter-spacing: -.035em; margin: 0; }
     main.main .main-header > div { flex-wrap: wrap; gap: .5rem !important; }
     main.main .btn-primary, main.main .btn-outline-primary { border-radius: .65rem; font-weight: 650; transition: all .15s ease; }
-    main.main .btn-primary { background: linear-gradient(135deg, #3988ff, var(--pay-blue)); border-color: var(--pay-blue); box-shadow: 0 5px 14px rgba(23,105,245,.14); }
+    main.main .btn-primary { background: var(--pay-blue); border-color: var(--pay-blue); box-shadow: 0 5px 14px rgba(50,102,126,.16); }
     main.main .btn-primary:hover { background: var(--pay-blue-dark); border-color: var(--pay-blue-dark); }
     main.main .btn-outline-primary { color: var(--pay-blue); border-color: var(--pay-blue-border); background: #fff; }
-    main.main .btn-outline-primary:hover { color: var(--pay-blue-dark); background: var(--pay-blue-soft); border-color: #a9cbff; }
+    main.main .btn-outline-primary:hover { color: var(--pay-blue-dark); background: var(--pay-blue-soft); border-color: #8ec3d6; }
     main.main .main-header .btn { padding: .7rem 1rem !important; font-size: .82rem; }
-    main.main .inner-content { background: #fff; border: 1px solid var(--pay-blue-border); border-radius: 1rem; box-shadow: 0 8px 26px rgba(30,79,145,.045); padding: 1.25rem; }
-    main.main .inner-content label { color: #31496e; font-size: .79rem; font-weight: 700; }
-    main.main .form-control, main.main .form-select { min-height: 43px; border: 1px solid #d6e2f3; border-radius: .6rem; color: var(--pay-text); font-size: .88rem; background-color: #fff; }
-    main.main .form-control:focus, main.main .form-select:focus { border-color: #7eb0ff; box-shadow: 0 0 0 .2rem rgba(23,105,245,.11); }
+    main.main .inner-content { background: #fff; border: 1px solid var(--pay-blue-border); border-radius: 1rem; box-shadow: 0 10px 28px rgba(44,106,130,.06); padding: 1.25rem; }
+    main.main .inner-content label { color: #23404c; font-size: .79rem; font-weight: 700; }
+    main.main .form-control, main.main .form-select { min-height: 43px; border: 1px solid #d5e6ee; border-radius: .6rem; color: var(--pay-text); font-size: .88rem; background-color: #fff; }
+    main.main .form-control:focus, main.main .form-select:focus { border-color: #8ec3d6; box-shadow: 0 0 0 .2rem rgba(50,102,126,.14); }
     main.main .row.mb-4 { row-gap: .15rem; }
     main.main #apply-filters { border-radius: .65rem; padding: .7rem 1rem; font-weight: 650; }
-    main.main .table-responsive { width: 100%; border: 1px solid #e1ebfa; border-radius: .8rem; overflow-x: auto; }
+    main.main .table-responsive { width: 100%; border: 1px solid #e6eef3; border-radius: .8rem; overflow-x: auto; }
     main.main .table { min-width: 1250px; font-size: .86rem; margin-top: 0 !important; }
-    main.main .table thead th { background: #f2f7ff; color: #3c557b; border-bottom: 1px solid var(--pay-blue-border); border-top: 0; padding: .95rem .85rem; font-size: .72rem; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
-    main.main .table tbody td { padding: .9rem .85rem; border-color: #edf2fa; color: #344969; vertical-align: middle; }
-    main.main .table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-bg-type: #fbfdff; }
-    main.main .table tbody tr:hover > * { --bs-table-bg-state: #f3f8ff; }
+    main.main .table thead th { background: #f3f8fb; color: #32667e; border-bottom: 1px solid var(--pay-blue-border); border-top: 0; padding: .95rem .85rem; font-size: .72rem; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
+    main.main .table tbody td { padding: .9rem .85rem; border-color: #eef3f6; color: #23404c; vertical-align: middle; }
+    main.main .table-striped > tbody > tr:nth-of-type(odd) > * { --bs-table-bg-type: #f7fbfd; }
+    main.main .table tbody tr:hover > * { --bs-table-bg-state: #f4fafc; }
     main.main .table tbody td:nth-child(2), main.main .table tbody td:nth-child(5), main.main .table tbody td:nth-child(6), main.main .table tbody td:nth-child(7), main.main .table tbody td:nth-child(8), main.main .table tbody td:nth-child(9) { white-space: nowrap; }
     main.main .table tbody td:nth-child(3) { min-width: 180px; font-weight: 600; color: var(--pay-text); }
     main.main .table tbody td .btn-primary { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border-radius: .6rem; font-size: 1.1rem; }
     main.main .pagination { margin-bottom: 0; }
-    main.main .pagination .page-link { color: var(--pay-blue); border-color: #dbe7f8; }
+    main.main .pagination .page-link { color: var(--pay-blue); border-color: #d5e6ee; }
     main.main .pagination .page-item.active .page-link { color: #fff; background: var(--pay-blue); border-color: var(--pay-blue); }
-    #page-loader { background: rgba(245,249,255,.82) !important; backdrop-filter: blur(3px); color: var(--pay-text); }
+    #page-loader { background: rgba(243,248,251,.86) !important; backdrop-filter: blur(3px); color: var(--pay-text); }
     #page-loader .spinner-border { color: var(--pay-blue) !important; }
     @media (max-width: 767.98px) {
         main.main .responsive-wrapper { padding: 0 .25rem; }

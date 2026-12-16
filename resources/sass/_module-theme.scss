@@ -1,12 +1,12 @@
 /* Shared admin module theme, based on Payments and Reports. */
 :root {
     --module-blue: #32667e;
-    --module-blue-dark: #32667e;
-    --module-blue-soft: #edf5ff;
-    --module-blue-border: #d6e6ff;
-    --module-ink: #000000;
-    --module-muted: #7184a5;
-    --module-border: #e1ebfa;
+    --module-blue-dark: #234b5b;
+    --module-blue-soft: #e8f4f8;
+    --module-blue-border: #d5e6ee;
+    --module-ink: #173643;
+    --module-muted: #7b8d98;
+    --module-border: #e6eef3;
     --module-surface: #fff;
 }
 
@@ -72,7 +72,7 @@
     background: var(--module-surface);
     border: 1px solid var(--module-blue-border);
     border-radius: 1rem;
-    box-shadow: 0 8px 26px rgba(30, 79, 145, .045);
+    box-shadow: 0 10px 28px rgba(44, 106, 130, .06);
     padding: 1.25rem;
 }
 
@@ -84,18 +84,18 @@
 #app main .card {
     border-color: var(--module-border);
     border-radius: .85rem;
-    box-shadow: 0 5px 20px rgba(30, 79, 145, .045);
+    box-shadow: 0 8px 22px rgba(44, 106, 130, .05);
 }
 
 #app main .card-header {
     color: var(--module-ink);
     border-color: var(--module-border);
-    background-color: #f5f8ff;
+    background-color: #f4fafc;
 }
 
 #app main label,
 #app main .form-label {
-    color: #31496e;
+    color: #23404c;
     font-size: .84rem;
     font-weight: 650;
 }
@@ -103,7 +103,7 @@
 #app main .form-control,
 #app main .form-select {
     min-height: 42px;
-    border: 1px solid #d6e2f3;
+    border: 1px solid #d5e6ee;
     border-radius: .6rem;
     color: var(--module-ink);
     font-size: .9rem;
@@ -116,8 +116,8 @@
 
 #app main .form-control:focus,
 #app main .form-select:focus {
-    border-color: #7eb0ff;
-    box-shadow: 0 0 0 .2rem rgba(23, 105, 245, .11);
+    border-color: #8ec3d6;
+    box-shadow: 0 0 0 .2rem rgba(50, 102, 126, .14);
 }
 
 #app main .btn {
@@ -128,9 +128,9 @@
 
 #app main .btn-primary {
     color: #fff;
-    background: linear-gradient(135deg, var(--module-blue));
+    background: var(--module-blue);
     border-color: var(--module-blue);
-    box-shadow: 0 5px 14px rgba(23, 105, 245, .14);
+    box-shadow: 0 5px 14px rgba(50, 102, 126, .16);
 }
 
 #app main .btn-primary:hover,
@@ -141,7 +141,7 @@
 
 #app main .btn-outline-primary {
     color: var(--module-blue);
-    border-color: #b9ceff;
+    border-color: #b7d3df;
     background: #fff;
 }
 
@@ -149,7 +149,7 @@
 #app main .btn-outline-primary:focus-visible {
     color: var(--module-blue-dark);
     background: var(--module-blue-soft);
-    border-color: #a9cbff;
+    border-color: #8ec3d6;
 }
 
 /* Keep status and destructive actions clear and semantic. */
@@ -188,16 +188,16 @@
 }
 
 #app main .table {
-    --bs-table-color: #263b5d;
-    --bs-table-border-color: #e5edf8;
+    --bs-table-color: #23404c;
+    --bs-table-border-color: #e6eef3;
     margin-bottom: 0;
     vertical-align: middle;
 }
 
 #app main .table > thead > tr > th {
-    color: #29436b;
-    background: #f3f7ff;
-    border-bottom-color: #dce7f6;
+    color: #32667e;
+    background: #f3f8fb;
+    border-bottom-color: #d5e6ee;
     font-size: .76rem;
     font-weight: 750;
     letter-spacing: .025em;
@@ -205,13 +205,13 @@
 }
 
 #app main .table > tbody > tr:hover > * {
-    --bs-table-bg: #f7faff;
+    --bs-table-bg: #f4fafc;
 }
 
 #app main .modal-content {
     border: 1px solid var(--module-blue-border);
     border-radius: 1rem;
-    box-shadow: 0 18px 55px rgba(20, 43, 82, .18);
+    box-shadow: 0 18px 55px rgba(36, 74, 96, .16);
 }
 
 #app main .modal-header {
@@ -223,7 +223,7 @@
 }
 
 #app main .nav-tabs .nav-link {
-    color: #536b8d;
+    color: #5d7380;
     border-radius: .65rem .65rem 0 0;
     font-weight: 650;
 }
@@ -248,6 +248,65 @@
 #app main .dataTables_wrapper .form-control,
 #app main .dataTables_wrapper .form-select {
     min-height: 36px;
+}
+
+#app main .inner-content {
+    background: rgba(255, 255, 255, .94);
+    border: 1px solid var(--module-border);
+    border-radius: 1rem;
+    box-shadow: 0 10px 28px rgba(44, 106, 130, .06);
+    padding: 1.25rem;
+}
+
+body .modal-content,
+body .swal2-popup {
+    border: 1px solid var(--module-blue-border);
+    border-radius: 1rem;
+    background: #fff;
+    color: var(--module-ink);
+}
+
+body .swal2-title,
+body .swal2-html-container {
+    color: var(--module-ink);
+}
+
+body .swal2-confirm {
+    background: var(--module-blue) !important;
+    border-radius: .65rem !important;
+}
+
+body .swal2-cancel {
+    border-radius: .65rem !important;
+}
+
+.app-water-scene {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    color: #8ec3d6;
+    pointer-events: none;
+}
+
+.app-water-waves {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 84px;
+}
+
+.app-water-waves-top {
+    top: 0;
+    bottom: auto;
+    height: 64px;
+    transform: scaleY(-1);
+    opacity: .55;
+}
+
+body:has(.dashboard-water) .app-water-scene {
+    display: none;
 }
 
 @media (max-width: 767.98px) {
@@ -278,12 +337,12 @@
 
 
 .report-builder {
-        --report-primary: #3478f6;
-        --report-primary-dark: #245fd0;
+        --report-primary: #32667e;
+        --report-primary-dark: #234b5b;
         --report-ink: #172b4d;
         --report-muted: #71819b;
         --report-border: #e4ebf5;
-        --report-soft: #f5f8ff;
+        --report-soft: #f4fafc;
         max-width: 1700px;
         color: var(--report-ink);
     }
@@ -322,7 +381,7 @@
     .report-category { border: 1px solid #e1eaf8; border-radius: 12px; overflow: hidden; background: #fff; }
     .category-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .8rem .95rem; background: linear-gradient(90deg, #f4f8ff 0%, #fbfdff 100%); }
     .category-toggle { display: flex; align-items: center; gap: .75rem; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; }
-    .category-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 12px; background: #e1ecff; color: #3478f6; font-size: 1.45rem; }
+    .category-icon { display: grid; place-items: center; flex: 0 0 42px; width: 42px; height: 42px; border-radius: 12px; background: #e8f4f8; color: #32667e; font-size: 1.45rem; }
     .report-category .category-icon { background: #e7f0ff; color: #2867d8; }
     .category-title-wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .55rem; min-width: 0; }
     .category-title { color: #1b3156; font-size: .91rem; font-weight: 750; }
@@ -370,7 +429,7 @@
     .generation-card .form-control, .generation-card .form-select { min-height: 41px; border-color: #d9e4f3; border-radius: 8px; color: #2c4264; font-size: .81rem; box-shadow: none; }
     .generation-card .form-control:focus, .generation-card .form-select:focus { border-color: #9dbdff; box-shadow: 0 0 0 .2rem rgba(52, 120, 246, .1); }
     .required-mark { color: var(--report-primary); }
-    .generate-button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 46px; margin-top: 1.2rem; padding: .75rem 1rem; border: 0; border-radius: 9px; background: linear-gradient(100deg, #428cf8, #2867f5); box-shadow: 0 6px 14px rgba(52, 120, 246, .16); color: #fff; font-size: .86rem; font-weight: 750; }
+    .generate-button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 46px; margin-top: 1.2rem; padding: .75rem 1rem; border: 0; border-radius: 9px; background: #32667e; box-shadow: 0 6px 14px rgba(50, 102, 126, .16); color: #fff; font-size: .86rem; font-weight: 750; }
     .generate-button:hover:not(:disabled) { background: linear-gradient(100deg, #347cf0, #1e58dc); transform: translateY(-1px); }
     .generate-button:disabled { background: #b8c9e5; box-shadow: none; cursor: not-allowed; }
     .generate-button > i:first-child { font-size: 1.2rem; }
@@ -489,7 +548,7 @@
 #app main .import-upload-card > .card-header {
     padding: 1rem 1.25rem;
     border-bottom: 1px solid var(--module-border);
-    background: #f5f8ff;
+    background: #f4fafc;
 }
 
 #app main .import-types {
@@ -508,7 +567,7 @@
     min-height: 42px;
     border: 1px solid var(--module-border);
     background: #fff;
-    color: #31496e;
+    color: #23404c;
     font-size: .82rem;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -585,7 +644,7 @@
 #app main .import-requirement-note {
     border: 1px solid var(--module-blue-border);
     background: var(--module-blue-soft);
-    color: #31496e;
+    color: #23404c;
 }
 
 #app main .import-requirement-note code {
@@ -606,7 +665,7 @@
 .payment-consolidation-page {
             --payment-blue: #32667e;
             --payment-blue-dark: #32667e;
-            --payment-blue-soft: #edf5ff;
+            --payment-blue-soft: #e8f4f8;
             --payment-blue-border: #d7e7ff;
             --payment-text: #32667e;
             --payment-muted: #6f83a5;

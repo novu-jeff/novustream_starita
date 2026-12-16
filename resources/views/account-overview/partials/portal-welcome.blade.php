@@ -2,6 +2,10 @@
 
 <section class="portal-welcome" aria-labelledby="portal-welcome-title">
     <div class="portal-welcome-pattern" aria-hidden="true"></div>
+    <div class="portal-welcome-waves" aria-hidden="true">
+        <svg class="portal-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 70C240 100 480 40 720 70s480 28 720 0 480-28 720 0 480 28 720 0V120H0Z" /></svg>
+        <svg class="portal-wave portal-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 84C240 58 480 104 720 82s480-20 720 0 480 18 720 0 480-16 720 0V120H0Z" /></svg>
+    </div>
     <div class="portal-welcome-main">
         <div class="portal-welcome-avatar-wrap">
             <div class="portal-welcome-avatar">{{ $portalInitials ?: 'U' }}</div>
