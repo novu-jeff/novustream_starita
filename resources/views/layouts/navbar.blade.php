@@ -1,4 +1,8 @@
-<header class="header">
+<header class="header header-water">
+	<div class="nav-water-wave" aria-hidden="true">
+		<svg class="nav-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 64C240 96 480 32 720 64s480 32 720 0 480-32 720 0 480 32 720 0V120H0Z" /></svg>
+		<svg class="nav-wave nav-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 78C240 46 480 104 720 78s480-26 720 0 480 26 720 0 480-26 720 0V120H0Z" /></svg>
+	</div>
 	<div class="header-content responsive-wrapper">
 		<div class="header-logo">
 			<a href="#" class="nav-link text-uppercase fw-bold">

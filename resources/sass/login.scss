@@ -526,3 +526,424 @@
 .invalid-feedback {
     font-size: 12px !important;
 }
+
+.login.auth-login-page,
+.login.register-page {
+    position: relative;
+    isolation: isolate;
+}
+
+.login.auth-login-page .container,
+.login.register-page .container {
+    position: relative;
+    z-index: 2;
+}
+
+.auth-card-enter {
+    animation: auth-card-enter .7s ease both;
+}
+
+.water-fade-in {
+    animation: water-fade-in .8s ease both;
+}
+
+.auth-login-page input.form-control,
+.register-page .register-field .form-control,
+.register-page .account-type-card {
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, transform .2s ease;
+}
+
+.auth-login-page button.auth-submit:active,
+.register-page .btn-registration-next:active,
+.register-page .register-submit:active {
+    transform: translateY(1px) scale(.985);
+}
+
+.water-scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    color: #5aa8c4;
+}
+
+.water-scene-panel {
+    color: rgba(255, 255, 255, .72);
+}
+
+.water-bubble,
+.water-droplet {
+    position: absolute;
+    bottom: 8%;
+    left: var(--b-left, var(--d-left, 20%));
+    border-radius: 50%;
+}
+
+.water-bubble {
+    width: var(--b-size, 10px);
+    height: var(--b-size, 10px);
+    border: 1px solid rgba(50, 102, 126, .28);
+    background: rgba(255, 255, 255, .35);
+    animation: water-bubble var(--b-dur, 16s) linear infinite;
+    animation-delay: var(--b-delay, 0s);
+}
+
+.water-droplet {
+    width: 7px;
+    height: 10px;
+    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: rgba(50, 102, 126, .45);
+    animation: water-droplet var(--d-dur, 9s) linear infinite;
+    animation-delay: var(--d-delay, 0s);
+}
+
+.water-droplet-top {
+    top: 10px;
+    bottom: auto;
+    z-index: 1;
+    animation-name: water-droplet-top;
+}
+
+.water-ripple {
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 16px;
+    height: 6px;
+    border: 1px solid rgba(50, 102, 126, .35);
+    border-radius: 50%;
+    transform: translateX(-50%) scale(.4);
+    opacity: 0;
+    animation: water-ripple var(--d-dur, 9s) linear infinite;
+    animation-delay: var(--d-delay, 0s);
+}
+
+.faucet-animation {
+    position: absolute;
+    top: 12%;
+    left: 1.5%;
+    width: 196px;
+    height: auto;
+    overflow: visible;
+    border-radius: 50%;
+    background: radial-gradient(circle at 42% 42%, rgba(50, 102, 126, .14), transparent 70%);
+}
+
+.faucet-top {
+    display: none;
+}
+
+.faucet-body,
+.faucet-spout,
+.faucet-handle {
+    fill: none;
+    stroke: #2c6a82;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.faucet-handle {
+    fill: rgba(255, 255, 255, .35);
+}
+
+.faucet-stream {
+    fill: none;
+    stroke: #2f8fb3;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-dasharray: 10 12;
+    animation: faucet-flow .85s linear infinite;
+}
+
+.faucet-stream-body {
+    stroke: #9ad8ef;
+    stroke-width: 11;
+    stroke-dasharray: none;
+    opacity: .85;
+    animation: none;
+}
+
+.faucet-drip-2 {
+    animation-delay: .85s;
+}
+
+.faucet-drip {
+    fill: #2f8fb3;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: faucet-drip 2.8s ease-in infinite;
+}
+
+.faucet-splash {
+    fill: none;
+    stroke: rgba(103, 183, 212, .8);
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: faucet-splash 2.8s ease-out infinite;
+}
+
+.water-waves {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 128px;
+}
+
+.water-wave-layer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    height: 100%;
+    fill: currentColor;
+    opacity: .42;
+    animation: water-wave 16s linear infinite;
+}
+
+.water-wave-layer-2 {
+    height: 72%;
+    opacity: .28;
+    animation-duration: 22s;
+    animation-direction: reverse;
+}
+
+.water-wave-layer-3 {
+    height: 48%;
+    opacity: .2;
+    animation-duration: 11s;
+}
+
+.water-waves-top {
+    top: 0;
+    bottom: auto;
+    height: 96px;
+    transform: scaleY(-1);
+}
+
+.water-waves-top .water-wave-layer {
+    opacity: .55;
+}
+
+.water-scene-panel .water-waves {
+    height: 74px;
+}
+
+.water-scene-panel .water-waves-top {
+    height: 58px;
+}
+
+@media (max-width: 1360px) {
+    .water-scene-page .faucet-animation {
+        top: 8%;
+        left: 8px;
+        width: 168px;
+    }
+}
+
+@media (max-width: 1180px) {
+    .water-scene-page .faucet-animation {
+        display: none;
+    }
+}
+
+@media (max-width: 760px) {
+    .water-scene-page .water-bubble:nth-child(n + 4),
+    .water-scene-page .water-droplet:not(.water-droplet-top) {
+        display: none;
+    }
+
+    .water-scene-page .faucet-top {
+        display: block;
+        top: 4px;
+        right: 10px;
+        bottom: auto;
+        left: auto;
+        width: 86px;
+        background: none;
+    }
+
+    .water-waves {
+        height: 64px;
+    }
+
+    .water-waves-top {
+        height: 84px;
+    }
+}
+
+@keyframes auth-card-enter {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes water-fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes water-wave {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+}
+
+@keyframes water-bubble {
+    0% { transform: translateY(12px) scale(.85); opacity: 0; }
+    12% { opacity: .7; }
+    100% { transform: translateY(-68vh) scale(1); opacity: 0; }
+}
+
+@keyframes water-droplet {
+    0% { transform: translateY(-18vh); opacity: 0; }
+    12% { opacity: .85; }
+    82% { opacity: .85; }
+    100% { transform: translateY(62vh); opacity: 0; }
+}
+
+@keyframes water-droplet-top {
+    0% { transform: translateY(-14px); opacity: 0; }
+    18% { opacity: .9; }
+    72% { opacity: .9; }
+    100% { transform: translateY(62px); opacity: 0; }
+}
+
+@keyframes water-ripple {
+    0%, 78% { opacity: 0; transform: translateX(-50%) scale(.3); }
+    88% { opacity: .55; }
+    100% { opacity: 0; transform: translateX(-50%) scale(1.8); }
+}
+
+@keyframes faucet-flow {
+    to { stroke-dashoffset: -36; }
+}
+
+@keyframes faucet-drip {
+    0%, 62% { transform: translateY(0); opacity: 0; }
+    70% { opacity: 1; }
+    100% { transform: translateY(22px); opacity: 0; }
+}
+
+.water-login-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 1080;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: linear-gradient(180deg, #e5f3f8 0%, #f7fbfc 46%, #d7eef5 100%);
+    color: #172b36;
+}
+
+.water-login-loader[hidden] {
+    display: none !important;
+}
+
+.water-loader-panel {
+    position: relative;
+    z-index: 1;
+    width: min(100% - 2rem, 320px);
+    text-align: center;
+}
+
+.water-loader-glass {
+    position: relative;
+    width: 76px;
+    height: 98px;
+    margin: 0 auto 1.15rem;
+    overflow: hidden;
+    border: 3px solid #2c6a82;
+    border-radius: 10px 10px 22px 22px;
+    background: rgba(255, 255, 255, .62);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
+}
+
+.water-loader-fill {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 100%;
+    background: linear-gradient(180deg, #8fd0e4 0%, #2f8fb3 100%);
+    transform: translateY(100%);
+}
+
+.water-login-loader.is-complete .water-loader-fill {
+    transition: transform .45s ease-out;
+}
+
+.water-loader-fill::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: -30%;
+    width: 160%;
+    height: 18px;
+    border-radius: 40%;
+    background: rgba(255, 255, 255, .55);
+    animation: water-wave 1.4s linear infinite;
+}
+
+.water-loader-drop {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 8px;
+    height: 11px;
+    margin-left: -4px;
+    border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+    background: #2f8fb3;
+    animation: water-loader-drop 1.6s ease-in infinite;
+}
+
+.water-loader-title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 760;
+    letter-spacing: -.03em;
+}
+
+.water-loader-note {
+    margin: .45rem 0 0;
+    color: #5d7380;
+    font-size: .86rem;
+    line-height: 1.45;
+}
+
+@keyframes water-loader-drop {
+    0% { transform: translateY(-16px); opacity: 0; }
+    20% { opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translateY(62px); opacity: 0; }
+}
+
+@keyframes faucet-splash {
+    0%, 78% { opacity: 0; transform: scale(.4); }
+    88% { opacity: .7; }
+    100% { opacity: 0; transform: scale(1.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-card-enter,
+    .water-fade-in,
+    .water-bubble,
+    .water-droplet,
+    .water-ripple,
+    .water-wave-layer,
+    .faucet-stream,
+    .faucet-drip,
+    .faucet-splash,
+    .water-loader-fill,
+    .water-loader-drop {
+        animation: none;
+    }
+
+    .water-loader-fill {
+        transform: translateY(22%);
+    }
+
+    .water-droplet,
+    .water-bubble {
+        opacity: .35;
+    }
+}

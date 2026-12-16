@@ -19,20 +19,50 @@
 
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
-    body:has(.portal-topbar) .header { display: none !important; }
+    body:has(.portal-topbar) .header,
+    body:has(.portal-topbar) .app-water-scene { display: none !important; }
+    body:has(.portal-topbar) {
+        background:
+            radial-gradient(ellipse at 8% 0%, rgba(50, 102, 126, .14), transparent 34%),
+            radial-gradient(ellipse at 96% 88%, rgba(50, 102, 126, .08), transparent 30%),
+            #f4f8fa;
+    }
+    body:has(.portal-topbar) .portal-welcome,
+    body:has(.portal-topbar) .portal-kpis,
+    body:has(.portal-topbar) .inner-content { animation: portal-page-in .55s ease; }
     body.portal-menu-open { overflow: hidden; }
     body:has(.portal-topbar) .main > .responsive-wrapper { width: min(1280px, calc(100% - 32px)); max-width: 1280px; }
-    .portal-topbar { margin-bottom: 1.5rem; position: sticky; top: 0; z-index: 1040; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; background: rgba(255,255,255,.97); border-bottom: 1px solid #dfe7ec; box-shadow: 0 2px 8px rgba(15,61,94,.04); backdrop-filter: blur(14px); border-radius: 20px; padding: 5px }
+    .portal-topbar { margin-bottom: 1.5rem; position: sticky; top: 0; z-index: 1040; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(232,244,248,.94)); border-bottom: 1px solid #d5e6ee; box-shadow: 0 8px 22px rgba(50,102,126,.08); backdrop-filter: blur(14px); border-radius: 20px; padding: 5px }
+    .portal-brand, .portal-nav, .portal-actions { position: relative; z-index: 1; }
+    .portal-wave { position: absolute; bottom: 0; left: 0; width: 200%; height: 100%; fill: currentColor; opacity: .62; animation: portal-wave 16s linear infinite; }
+    .portal-wave-2 { height: 68%; opacity: .32; animation-duration: 22s; animation-direction: reverse; }
+    .portal-brand-copy small { color: #32667e; }
+    .portal-nav-link.is-active { background: #e8f4f8; color: #234b5b; }
+    .portal-avatar { background: linear-gradient(145deg, #234b5b, #4b8494); }
+    .portal-water-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+    .portal-dashboard { position: relative; }
+    .portal-dashboard > .responsive-wrapper,
+    .portal-dashboard > .responsive-wrapper-conce { position: relative; z-index: 1; }
+    .portal-dashboard .portal-water-scene { display: none; }
+    @media print { .dashboard-water-scene { display: none !important; } }
+    .portal-drop { position: absolute; top: -16px; left: var(--x, 20%); width: 7px; height: 11px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: rgba(50, 102, 126, .38); animation: portal-drop var(--d, 9s) linear infinite; animation-delay: var(--delay, 0s); }
+    .portal-scene-waves { position: absolute; right: 0; bottom: 0; left: 0; height: 88px; color: #9fd0e2; }
+    @keyframes portal-wave { to { transform: translateX(-50%); } }
+    @keyframes portal-drop { 0% { transform: translateY(-18px); opacity: 0; } 14% { opacity: .85; } 100% { transform: translateY(100vh); opacity: 0; } }
+    @keyframes portal-page-in { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+        .portal-wave, .portal-drop, body:has(.portal-topbar) .portal-welcome, body:has(.portal-topbar) .portal-kpis, body:has(.portal-topbar) .inner-content { animation: none; }
+    }
     .portal-brand { display: inline-flex; align-items: center; gap: 11px; flex: 0 0 auto; color: #0a2940; text-decoration: none; }
     .portal-brand:hover { color: #0a2940; }
     .portal-brand-mark { display: grid; place-items: center; width: 40px; height: 30px; border-radius: 9px;}
     .portal-brand-copy { display: flex; flex-direction: column; line-height: 1.15; }
     .portal-brand-copy strong { font: 800 17px 'Plus Jakarta Sans',sans-serif; }
-    .portal-brand-copy small { margin-top: 3px; color: #0284c7; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+    .portal-brand-copy small { margin-top: 3px; color: #32667e; font-size: 9px; font-weight: 700; text-transform: uppercase; }
     .portal-nav { display: flex; align-items: center; gap: 4px; }
     .portal-nav-link { min-height: 40px; padding: 12px 12px; border: 0; border-radius: 7px; background: transparent; color: #536573; font-size: 11px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background .16s ease,color .16s ease; }
     .portal-nav-link:hover { background: #f1f5f7; color: #0a2940; }
-    .portal-nav-link.is-active { background: #eaf0f3; color: #0a2940; }
+    .portal-nav-link.is-active { background: #e8f4f8; color: #234b5b; }
     .portal-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
     .portal-icon-button { display: grid; place-items: center; width: 39px; height: 39px; border: 0; border-radius: 50%; background: transparent; color: #5a6c78; font-size: 21px; }
     .portal-icon-button:hover { background: #edf2f5; color: #0a2940; }
@@ -60,7 +90,7 @@
     .portal-profile { position: relative; }
     .portal-profile-trigger { display: flex; align-items: center; gap: 9px; padding: 4px 10px 4px 5px; border: 1px solid #dfe7ec; border-radius: 30px; background: #f8fafb; color: #172b3a; text-align: left; }
     .portal-profile-trigger:hover { background: #f0f5f7; border-color: #ccd9e0; }
-    .portal-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: linear-gradient(145deg,#0f3d5e,#0284c7); color: #fff; font: 700 11px 'Plus Jakarta Sans',sans-serif; }
+    .portal-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: linear-gradient(145deg,#234b5b,#4b8494); color: #fff; font: 700 11px 'Plus Jakarta Sans',sans-serif; }
     .portal-profile-copy { display: flex; flex-direction: column; min-width: 0; }
     .portal-profile-copy strong { max-width: 130px; overflow: hidden; color: #172b3a; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     .portal-profile-copy small { margin-top: 2px; color: #657783; font-size: 9px; white-space: nowrap; }
@@ -120,6 +150,17 @@
     @media (max-width: 520px) { body:has(.portal-topbar) .main > .responsive-wrapper { width: calc(100% - 24px); } .portal-topbar { border-radius: 0 0 12px 12px; margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; } .portal-brand { gap: 7px; } .portal-brand-mark { width: 35px; height: 35px; font-size: 21px; } .portal-brand-copy strong { font-size: 14px; } .portal-brand-copy small { font-size: 8px; } .portal-actions { gap: 3px; } .portal-profile-trigger { padding: 2px; border: 0; background: transparent; } .portal-profile-trigger > i { display: none; } }
 </style>
 
+<div class="portal-water-scene" aria-hidden="true">
+    <span class="portal-drop" style="--x: 8%; --d: 8.5s; --delay: .2s;"></span>
+    <span class="portal-drop" style="--x: 24%; --d: 10s; --delay: 1.6s;"></span>
+    <span class="portal-drop" style="--x: 46%; --d: 9s; --delay: 3s;"></span>
+    <span class="portal-drop" style="--x: 68%; --d: 11s; --delay: .8s;"></span>
+    <span class="portal-drop" style="--x: 86%; --d: 8s; --delay: 2.4s;"></span>
+    <div class="portal-scene-waves">
+        <svg class="portal-wave" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 64C240 96 480 32 720 64s480 32 720 0 480-32 720 0 480 32 720 0V120H0Z" /></svg>
+        <svg class="portal-wave portal-wave-2" viewBox="0 0 2880 120" preserveAspectRatio="none" focusable="false"><path d="M0 78C240 46 480 104 720 78s480-26 720 0 480 26 720 0 480-26 720 0V120H0Z" /></svg>
+    </div>
+</div>
 <header class="portal-topbar">
     <a class="portal-brand" href="{{ route('account-overview.index') }}" aria-label="Novustream Account Overview">
         <img src="{{ asset('images/novustreamwateronly.png') }}" alt="Novustream Logo" class="portal-brand-mark">
@@ -207,6 +248,11 @@
 </nav>
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.modal').forEach(function (modal) {
+            modal.addEventListener('show.bs.modal', function () {
+                document.body.appendChild(modal);
+            });
+        });
         const profileMenu = document.getElementById('portal-profile-menu');
         const profileToggle = document.getElementById('portalProfileToggle');
         const mobileNav = document.getElementById('portal-mobile-nav');

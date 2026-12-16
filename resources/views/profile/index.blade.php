@@ -1,7 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
-    <main class="main-conce">
+    <main class="main-conce {{ request()->route('user_type') === 'concessionaire' ? 'portal-dashboard' : '' }}">
+        @if(request()->route('user_type') === 'concessionaire')
+            @include('account-overview.partials.portal-scene')
+        @endif
         <div class="responsive-wrapper-conce">
             @include('account-overview.partials.portal-navigation')
             <div id="profilePageData" data-alert="{{ e(json_encode(session('alert'))) }}"></div>

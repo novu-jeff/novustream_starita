@@ -1,7 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
-    <main class="main-conce">
+    <main class="main-conce {{ request()->routeIs('client.support-ticket.*') ? 'portal-dashboard' : '' }}">
+        @if(request()->routeIs('client.support-ticket.*'))
+            @include('account-overview.partials.portal-scene')
+        @endif
         <div class="responsive-wrapper-conce">
             @if(request()->routeIs('client.support-ticket.*'))
                 @include('account-overview.partials.portal-navigation')

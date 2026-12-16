@@ -233,8 +233,8 @@
 
         .review-toolbar a,
         .review-toolbar button {
-            border: 1px solid #0d6efd;
-            background: #0d6efd;
+            border: 1px solid #32667e;
+            background: #32667e;
             color: #fff;
             padding: 8px 12px;
             text-decoration: none;
@@ -245,7 +245,7 @@
 
         .review-toolbar .secondary {
             background: #fff;
-            color: #0d6efd;
+            color: #32667e;
         }
 
         .pdf-export .columns,

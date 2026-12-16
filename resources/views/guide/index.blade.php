@@ -229,9 +229,14 @@
         }
     </style>
 
-    <main class="main-conce">
+    <main class="main-conce {{ request()->routeIs('guide.concessionaire') ? 'portal-dashboard' : '' }}">
+        @if(request()->routeIs('guide.concessionaire'))
+            @include('account-overview.partials.portal-scene')
+        @endif
         <div class="responsive-wrapper-conce">
-            @include('account-overview.partials.portal-navigation')
+            @if(request()->routeIs('guide.concessionaire'))
+                @include('account-overview.partials.portal-navigation')
+            @endif
             <div class="guide-hero shadow">
                 <div class="guide-hero-content d-flex align-items-center gap-3">
                     <div class="guide-hero-icon"><i class="bx bx-book-open"></i></div>

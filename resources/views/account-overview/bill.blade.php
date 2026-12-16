@@ -1,13 +1,16 @@
 @extends('layouts.app')
 
 @section('content')
-    <main class="main-conce">
+    <main class="main-conce portal-dashboard">
+        @include('account-overview.partials.portal-scene')
         <div class="responsive-wrapper-conce">
             @include('account-overview.partials.portal-navigation')
 
-            @if($viewer === 'accounts' && !empty($portalSummary))
+            @if(in_array($viewer, ['accounts', 'bills'], true) && !empty($portalSummary))
                 @include('account-overview.partials.portal-welcome', $portalSummary)
-                @include('account-overview.partials.portal-kpis', $portalSummary)
+                @if($viewer === 'accounts')
+                    @include('account-overview.partials.portal-kpis', $portalSummary)
+                @endif
             @endif
 
             <div class="main-header d-flex justify-content-between">
