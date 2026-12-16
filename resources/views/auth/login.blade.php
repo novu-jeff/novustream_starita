@@ -643,7 +643,7 @@
             if (button) button.disabled = false;
         });
 
-        form.addEventListener('submit', async function (event) {
+        form.addEventListener('submit', function (event) {
             if (!form.checkValidity()) return;
             event.preventDefault();
             if (busy) return;
@@ -652,98 +652,10 @@
             const button = form.querySelector('.auth-submit');
             if (button) button.disabled = true;
             fill.start();
-
-            try {
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    credentials: 'same-origin',
-                    redirect: 'follow',
-                    headers: { 'Accept': 'text/html' }
-                });
-
-                if (!response.ok) {
-                    showFormAlert(response.status === 419
-                        ? 'Your sign-in session expired. Refresh the page and try again.'
-                        : 'Sign-in could not be completed. Please try again.');
-                    await fill.untilReady();
-                    finish();
-                    return;
-                }
-
-                const finalUrl = new URL(response.url, window.location.href);
-                const loginUrl = new URL(form.action, window.location.href);
-                if (finalUrl.origin === loginUrl.origin && finalUrl.pathname === loginUrl.pathname) {
-                    applyLoginPage(await response.text());
-                    await fill.untilReady();
-                    finish();
-                    return;
-                }
-
-                await fill.complete();
-                window.location.assign(response.url);
-            } catch (error) {
-                showFormAlert('The connection was interrupted. Check your internet and try again.');
-                await fill.untilReady();
-                finish();
-            }
+            window.requestAnimationFrame(function () {
+                form.submit();
+            });
         });
-
-        function finish() {
-            busy = false;
-            fill.hide();
-            const button = form.querySelector('.auth-submit');
-            if (button) button.disabled = false;
-        }
-
-        function clearLoginFeedback() {
-            form.querySelectorAll('.invalid-feedback, .alert').forEach(function (node) { node.remove(); });
-            form.querySelectorAll('.is-invalid').forEach(function (node) { node.classList.remove('is-invalid'); });
-        }
-
-        function showFormAlert(message) {
-            clearLoginFeedback();
-            const alert = document.createElement('div');
-            alert.className = 'alert alert-danger auth-inline-alert';
-            alert.setAttribute('role', 'alert');
-            alert.textContent = message;
-            form.querySelector('.auth-form-description').insertAdjacentElement('afterend', alert);
-        }
-
-        function applyLoginPage(html) {
-            const returned = new DOMParser().parseFromString(html, 'text/html');
-            const returnedForm = returned.getElementById('loginForm');
-            clearLoginFeedback();
-            if (!returnedForm) {
-                showFormAlert('Sign-in could not be completed. Please try again.');
-                return;
-            }
-
-            const returnedEmail = returned.getElementById('login-email');
-            const email = document.getElementById('login-email');
-            if (returnedEmail && email) email.value = returnedEmail.value;
-
-            let anchor = form.querySelector('.auth-form-description');
-            returnedForm.querySelectorAll('.auth-form-content > .alert').forEach(function (alert) {
-                anchor.insertAdjacentElement('afterend', alert.cloneNode(true));
-                anchor = anchor.nextElementSibling;
-            });
-
-            ['login-email', 'login-password'].forEach(function (id) {
-                const source = returned.getElementById(id);
-                const current = document.getElementById(id);
-                if (!source || !current) return;
-                if (source.classList.contains('is-invalid')) current.classList.add('is-invalid');
-                const sourceWrap = source.closest('.auth-input-wrap');
-                const feedback = sourceWrap && sourceWrap.nextElementSibling;
-                if (feedback && feedback.classList.contains('invalid-feedback')) {
-                    current.closest('.auth-input-wrap').insertAdjacentElement('afterend', feedback.cloneNode(true));
-                }
-            });
-
-            const firstInvalid = form.querySelector('.is-invalid');
-            if (firstInvalid) firstInvalid.focus();
-        }
     })();
 </script>
 @endsection
