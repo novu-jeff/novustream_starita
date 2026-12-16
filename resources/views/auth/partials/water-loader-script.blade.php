@@ -7,7 +7,7 @@
         let started = 0;
 
         function levelFor(elapsed) {
-            return 0.9 * (1 - Math.exp(-elapsed / 1500));
+            return 1 - Math.exp(-elapsed / 1800);
         }
 
         function paint(level) {

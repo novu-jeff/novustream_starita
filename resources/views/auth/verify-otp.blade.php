@@ -121,7 +121,7 @@
             }
         });
 
-        form.addEventListener('submit', async function (event) {
+        form.addEventListener('submit', function (event) {
             if (!fill) return;
             if (verifying) {
                 event.preventDefault();
@@ -133,86 +133,10 @@
             verifying = true;
             if (verifyButton) verifyButton.disabled = true;
             fill.start();
-
-            try {
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    credentials: 'same-origin',
-                    redirect: 'follow',
-                    headers: { 'Accept': 'text/html' }
-                });
-
-                const finalUrl = new URL(response.url, window.location.href);
-                const verifyUrl = new URL(form.action, window.location.href);
-                const stayedHere = finalUrl.origin === verifyUrl.origin && finalUrl.pathname === verifyUrl.pathname;
-
-                if (!response.ok || stayedHere) {
-                    if (response.ok) applyOtpPage(await response.text());
-                    else showOtpAlert(response.status === 419
-                        ? 'Your verification session expired. Sign in again.'
-                        : 'Verification could not be completed. Please try again.');
-                    await fill.untilReady();
-                    verifying = false;
-                    fill.hide();
-                    return;
-                }
-
-                await fill.complete();
-                window.location.assign(response.url);
-            } catch (error) {
-                showOtpAlert('The connection was interrupted. Check your internet and try again.');
-                await fill.untilReady();
-                verifying = false;
-                fill.hide();
-            }
+            window.requestAnimationFrame(function () {
+                form.submit();
+            });
         });
-
-        function showOtpAlert(message) {
-            form.querySelectorAll('.alert.alert-danger').forEach(function (node) { node.remove(); });
-            const alert = document.createElement('div');
-            alert.className = 'alert alert-danger otp-alert';
-            alert.setAttribute('role', 'alert');
-            alert.textContent = message;
-            form.querySelector('.otp-description').insertAdjacentElement('afterend', alert);
-        }
-
-        function applyOtpPage(html) {
-            const returned = new DOMParser().parseFromString(html, 'text/html');
-            const returnedForm = returned.querySelector('.otp-shell form');
-            if (!returnedForm) {
-                showOtpAlert('Verification could not be completed. Please try again.');
-                return;
-            }
-
-            form.querySelectorAll('.alert, .otp-error').forEach(function (node) { node.remove(); });
-            const description = form.querySelector('.otp-description');
-            returnedForm.querySelectorAll(':scope > .alert').forEach(function (alert) {
-                description.insertAdjacentElement('afterend', alert.cloneNode(true));
-            });
-            const returnedError = returnedForm.querySelector('.otp-error');
-            const entry = form.querySelector('.otp-entry');
-            if (returnedError && entry) entry.appendChild(returnedError.cloneNode(true));
-
-            const returnedMeta = returned.querySelector('.otp-meta');
-            const meta = document.querySelector('.otp-meta');
-            if (returnedMeta && meta) meta.textContent = returnedMeta.textContent;
-
-            const returnedDigits = returnedForm.querySelectorAll('.otp-digit');
-            digitInputs.forEach(function (input, index) {
-                const source = returnedDigits[index];
-                if (!source) return;
-                input.disabled = source.disabled;
-                input.classList.toggle('is-invalid', source.classList.contains('is-invalid'));
-            });
-
-            const returnedVerify = returned.getElementById('otpVerifyButton');
-            if (verifyButton && returnedVerify) verifyButton.disabled = returnedVerify.disabled;
-            else if (verifyButton) verifyButton.disabled = false;
-
-            const firstInvalid = form.querySelector('.otp-digit.is-invalid') || digitInputs[0];
-            if (firstInvalid && !firstInvalid.disabled) firstInvalid.focus();
-        }
 
         const countdown = document.getElementById('otpCountdown');
         const resendButton = document.getElementById('otpResendButton');
