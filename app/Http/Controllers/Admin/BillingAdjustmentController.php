@@ -129,6 +129,8 @@ class BillingAdjustmentController extends Controller
             'date_paid' => 'nullable|date',
             'created_at' => 'required|date',
             'due_date' => 'nullable|date',
+            'amount_after_due' => 'required|numeric|min:0',
+            'penalty' => 'nullable|numeric|min:0',
             'isPaid' => 'required|boolean',
             'isPartial' => 'nullable|boolean',
             'isChangeForAdvancePayment' => 'nullable|boolean',
@@ -147,8 +149,8 @@ class BillingAdjustmentController extends Controller
                 ? round((float) $request->discount, 2)
                 : 0;
             $penalty = round((float) $request->penalty, 2);
-            $amount = round((float) $request->amount, 2);
             $amountAfterDue = round((float) $request->amount_after_due, 2);
+            $amount = $amountAfterDue;
 
             $newData = $request->only([
                 'bill_period_from',
