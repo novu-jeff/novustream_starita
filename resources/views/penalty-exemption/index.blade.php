@@ -22,8 +22,11 @@
         <div class="card-header bg-light fw-semibold">
             Add New Penalty Exemption
         </div>
+        <div class="card-header bg-light fw-semibold d-flex justify-content-start align-items-center">
+            ⚠️ Note For Exemption Type: If permanent no need for effective/expired date.
+        </div>
         <div class="card-body">
-            <form action="{{ route('penalty-exemption.store') }}" method="POST">
+            <form action="{{ route('penalty-exemption.store') }}" method="POST" data-exemption-form>
                 @csrf
                 <div class="row g-3">
                     <div class="col-md-3">
@@ -31,7 +34,7 @@
                         <input type="text" name="account_no" class="form-control" placeholder="e.g. 091-22-091130" required>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label">Exemption Type</label><small style="font-size: 8px; margin-left: 5px; color:crimson;">(If permanent no need for effective/expired date)</small>
+                        <label class="form-label">Exemption Type</label>
                         <select name="penalty_exemption_type_id" class="form-select" required>
                             <option value="">Select Type</option>
                             @foreach($types as $type)
@@ -41,11 +44,11 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2" data-exemption-dates>
                         <label class="form-label" required>Effective Date</label>
                         <input type="date" name="effective_date" class="form-control">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-2" data-exemption-dates>
                         <label class="form-label" required>Expired Date</label>
                         <input type="date" name="expired_date" class="form-control">
                     </div>
@@ -136,7 +139,7 @@
     <div class="modal-dialog modal-lg">
         <div class="modal-content border-0 shadow">
 
-            <form method="POST" action="{{ route('penalty-exemption.update', $exemption->id) }}">
+            <form method="POST" action="{{ route('penalty-exemption.update', $exemption->id) }}" data-exemption-form>
                 @csrf
                 @method('PUT')
 
@@ -167,7 +170,7 @@
 
                         {{-- Exemption Type --}}
                         <div class="col-md-6">
-                            <label class="form-label">Exemption Type</label><small style="font-size: 8px; margin-left: 5px; color:crimson;">(If permanent no need for effective/expired date)</small>
+                            <label class="form-label">Exemption Type</label>
                             <select name="penalty_exemption_type_id"
                                     class="form-select @error('penalty_exemption_type_id') is-invalid @enderror"
                                     required>
@@ -186,7 +189,7 @@
                         </div>
 
                         {{-- Effective Date --}}
-                        <div class="col-md-6">
+                        <div class="col-md-6" data-exemption-dates>
                             <label class="form-label">Effective Date</label>
                             <input type="date"
                                    name="effective_date"
@@ -200,7 +203,7 @@
                         </div>
 
                         {{-- Expired Date --}}
-                        <div class="col-md-6">
+                        <div class="col-md-6" data-exemption-dates>
                             <label class="form-label">Expired Date</label>
                             <input type="date"
                                    name="expired_date"
@@ -230,6 +233,28 @@
 </div>
 @endforeach
 
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-exemption-form]').forEach(function (form) {
+            const select = form.querySelector('[name="penalty_exemption_type_id"]');
+            if (!select) return;
+
+            const syncDates = function () {
+                const option = select.options[select.selectedIndex];
+                const permanent = option && option.text.trim().toLowerCase() === 'permanent';
+                form.querySelectorAll('[data-exemption-dates]').forEach(function (field) {
+                    field.hidden = permanent;
+                    field.querySelectorAll('input').forEach(function (input) {
+                        input.disabled = permanent;
+                    });
+                });
+            };
+
+            select.addEventListener('change', syncDates);
+            syncDates();
+        });
+    });
+</script>
 @if(session('open_modal'))
 <script>
     document.addEventListener('DOMContentLoaded', function () {
