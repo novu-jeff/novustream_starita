@@ -198,14 +198,9 @@
                     </div>
 
                     <div class="row gx-2">
-                        <div class="col-6 mb-2">
-                            <label class="form-label">Amount</label>
-                            <input type="number" step="0.01" name="amount" id="f_amount" class="form-control">
-                        </div>
-
-                        <div class="col-6 mb-2">
+                        <div class="col-md-6 mb-2">
                             <label class="form-label">Amount After Due</label>
-                            <input type="number" step="0.01" name="amount_after_due" id="f_after_due" class="form-control">
+                            <input type="number" step="0.01" name="amount_after_due" id="f_after_due" class="form-control" required>
                         </div>
                     </div>
                 </div>
@@ -671,7 +666,6 @@ const formatMoney = (value) => round2(value).toFixed(2);
 const penaltyBreakdown = @json($penaltyBreakdown);
 
 let manualPenalty = false;
-let manualAmount = false;
 let manualAfterDue = false;
 
 const refreshBillingCalculations = () => {
@@ -706,19 +700,10 @@ const refreshBillingCalculations = () => {
 
     const penalty = parseFloat(document.getElementById('f_penalty').value) || 0;
 
-    if (!manualAmount) {
-        const amount = round2(
-            total + penalty - discount
-        );
-
-        document.getElementById('f_amount').value =
-            formatMoney(amount);
-    }
-
     if (!manualAfterDue) {
-        const amount = parseFloat(document.getElementById('f_amount').value) || 0;
-
-        document.getElementById('f_after_due').value = formatMoney(amount);
+        document.getElementById('f_after_due').value = formatMoney(
+            round2(total + penalty - discount)
+        );
     }
 
     syncPaymentStatus();
@@ -733,7 +718,7 @@ const syncPaymentStatus = () => {
     }
 
     const basicCharge = parseFloat(document.getElementById('f_basic_charge').value) || 0;
-    const amount = parseFloat(document.getElementById('f_amount').value) || 0;
+    const amount = parseFloat(document.getElementById('f_after_due').value) || 0;
     const paidRaw = document.getElementById('f_paid').value;
     const partialRaw = document.getElementById('f_partial').value;
     const dueValue = document.getElementById('f_due').value;
@@ -785,35 +770,22 @@ document.addEventListener('input', function(e) {
         refreshBillingCalculations();
     }
 
-    if (['f_paid', 'f_partial', 'f_due', 'f_amount', 'f_basic_charge'].includes(e.target.id)) {
+    if (['f_paid', 'f_partial', 'f_due', 'f_after_due', 'f_basic_charge'].includes(e.target.id)) {
         syncPaymentStatus();
     }
 
     if (e.target.id === 'f_penalty') {
         manualPenalty = true;
 
-        if (!manualAmount) {
+        if (!manualAfterDue) {
             const prev = parseFloat(document.getElementById('f_prev').value) || 0;
             const basicCharge = parseFloat(document.getElementById('f_basic_charge').value) || 0;
             const penalty = parseFloat(e.target.value) || 0;
             const total = round2(prev + basicCharge);
-            const amount = round2(total + penalty);
 
             document.getElementById('f_total').value = formatMoney(total);
-            document.getElementById('f_amount').value = formatMoney(amount);
-
-            if (!manualAfterDue) {
-                document.getElementById('f_after_due').value = formatMoney(amount);
-            }
-        }
-    }
-
-    if (e.target.id === 'f_amount') {
-        manualAmount = true;
-
-        if (!manualAfterDue) {
-            document.getElementById('f_after_due').value =
-                formatMoney(parseFloat(e.target.value) || 0);
+            document.getElementById('f_after_due').value = formatMoney(round2(total + penalty));
+            syncPaymentStatus();
         }
     }
 
@@ -845,7 +817,6 @@ document.addEventListener('click', function(e) {
         let b = e.target.dataset;
 
         manualPenalty = false;
-        manualAmount = false;
         manualAfterDue = false;
 
         document.getElementById('f_bill_from').value = b.billFrom || '';
@@ -857,7 +828,6 @@ document.addEventListener('click', function(e) {
         document.getElementById('f_discount').value = b.discount || 0;
 
         document.getElementById('f_penalty').value = b.penalty || 0;
-        document.getElementById('f_amount').value = b.amount || 0;
         document.getElementById('f_after_due').value = b.afterDue || 0;
 
         document.getElementById('f_paid').value = b.amountPaid || '';
