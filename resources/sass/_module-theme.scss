@@ -988,3 +988,51 @@ body:has(.dashboard-water) .app-water-scene {
                 justify-content: flex-start;
             }
         }
+
+#app main .app-data-table,
+#app main table.dataTable.app-data-table {
+    --bs-table-border-color: #e6eef3;
+    width: 100%;
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#app main .app-data-table > :not(caption) > * > *,
+#app main table.dataTable.app-data-table > :not(caption) > * > * {
+    border-top: 0 !important;
+    border-right: 0 !important;
+    border-left: 0 !important;
+    border-bottom: 1px solid #e6eef3 !important;
+    box-shadow: none;
+    padding: .85rem 1rem;
+    vertical-align: middle;
+}
+
+#app main .app-data-table thead th,
+#app main table.dataTable.app-data-table thead th {
+    color: #32667e;
+    background: #f3f8fb !important;
+    border-bottom-color: #d5e6ee !important;
+    font-size: .76rem;
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#app main .app-data-table tbody tr:hover > * {
+    background: #f4fafc;
+}
+
+#app main .app-data-table tbody tr:last-child > *,
+#app main table.dataTable.app-data-table tbody tr:last-child > * {
+    border-bottom: 0 !important;
+}
+
+#app main .table-responsive:has(.app-data-table) {
+    overflow-x: auto;
+    border: 1px solid #e6eef3;
+    border-radius: .9rem;
+    background: #fff;
+}

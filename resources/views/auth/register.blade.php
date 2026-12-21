@@ -193,7 +193,14 @@
                     </div>
                 </div>
 
-                <button type="submit" class="register-submit"><span>Submit application</span><i class="bx bx-right-arrow-alt"></i></button>
+                <button type="submit" class="register-submit">
+                    <span class="register-submit-label">Submit application</span>
+                    <i class="bx bx-right-arrow-alt register-submit-arrow" aria-hidden="true"></i>
+                    <span class="register-submit-status" aria-hidden="true">
+                        <span class="register-submit-spinner"></span>
+                        <i class="bx bx-check register-submit-check"></i>
+                    </span>
+                </button>
                 <a href="{{ route('auth.index') }}" class="register-signin-link">Already have an account? Sign in</a>
                 </div>
             </form>
@@ -227,12 +234,10 @@
             By continuing, you confirm that the details are accurate and you allow the district to review your submitted data for registration approval.
         </p>
 
-        <div class="form-check mb-3">
-            <input type="checkbox" class="form-check-input" id="confirmConsent">
-            <label class="form-check-label" for="confirmConsent">
-                I have read and agree to the data verification consent above.
-            </label>
-        </div>
+        <label class="consent-agree" for="confirmConsent">
+            <input type="checkbox" id="confirmConsent">
+            <span>I have read and agree to the data verification consent above.</span>
+        </label>
 
         <div class="consent-actions">
             <button type="button" class="btn-cancel" id="declineConsent">Cancel</button>
@@ -397,7 +402,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: rgba(0, 0, 0, 0.55);
+        background: rgba(23, 43, 54, .55);
         padding: 20px;
     }
 
@@ -406,51 +411,117 @@
     }
 
     .consent-dialog {
-        width: min(460px, 100%);
+        width: min(540px, 100%);
         background: #fff;
-        color: #222;
-        border-radius: 8px;
-        padding: 24px;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+        color: #173643;
+        border: 1px solid #d5e6ee;
+        border-radius: 1rem;
+        padding: 1.6rem 1.7rem 1.35rem;
+        box-shadow: 0 22px 60px rgba(23, 43, 54, .22);
         text-align: left;
     }
 
     .consent-dialog h2 {
-        font-size: 1.25rem;
-        font-weight: 700;
-        margin: 0 0 12px;
+        color: #173643;
+        font-size: 1.45rem;
+        font-weight: 750;
+        letter-spacing: -.02em;
+        line-height: 1.25;
+        margin: 0 0 1rem;
+        text-transform: none;
     }
 
     .consent-dialog p {
-        font-size: 0.9rem;
-        line-height: 1.5;
-        margin: 0 0 12px;
+        color: #23404c;
+        font-size: 1.02rem;
+        font-weight: 500;
+        line-height: 1.65;
+        margin: 0 0 1rem;
         text-transform: none;
+    }
+
+    .consent-agree {
+        display: flex;
+        align-items: flex-start;
+        gap: .85rem;
+        margin: .35rem 0 0;
+        padding: 1rem 1.05rem;
+        border: 1.5px solid #b7d0db;
+        border-radius: .85rem;
+        background: #f3f8fb;
+        cursor: pointer;
+    }
+
+    .consent-agree:has(input:checked) {
+        border-color: #32667e;
+        background: #e8f4f8;
+    }
+
+    .consent-agree input {
+        appearance: auto;
+        width: 1.35rem;
+        height: 1.35rem;
+        flex: 0 0 1.35rem;
+        margin: .15rem 0 0;
+        accent-color: #32667e;
+        cursor: pointer;
+    }
+
+    .consent-agree span {
+        color: #173643;
+        font-size: 1.02rem;
+        font-weight: 700;
+        letter-spacing: 0;
+        line-height: 1.5;
+        text-transform: none;
+    }
+
+    .consent-agree input:focus-visible {
+        outline: 3px solid rgba(50, 102, 126, .35);
+        outline-offset: 3px;
     }
 
     .consent-actions {
         display: flex;
         justify-content: flex-end;
-        gap: 10px;
-        margin-top: 20px;
+        gap: .7rem;
+        margin-top: 1.15rem;
     }
 
     .consent-actions button {
+        min-height: 46px;
         border: 0;
-        border-radius: 6px;
-        padding: 10px 18px;
+        border-radius: .7rem;
+        padding: .7rem 1.15rem;
+        font-size: .95rem;
         font-weight: 700;
-        text-transform: uppercase;
+        letter-spacing: 0;
+        text-transform: none;
     }
 
     .btn-cancel {
-        background: #e9ecef;
-        color: #333;
+        background: #e8eef1;
+        color: #23404c;
     }
 
     .btn-accept {
         background: #3771c1;
         color: #fff;
+    }
+
+    .btn-accept:disabled {
+        background: #b7c6d4;
+        color: #fff;
+        cursor: not-allowed;
+    }
+
+    @media (max-width: 540px) {
+        .consent-dialog { padding: 1.25rem 1.1rem 1.1rem; }
+        .consent-dialog h2 { font-size: 1.25rem; }
+        .consent-dialog p,
+        .consent-agree span { font-size: .98rem; }
+        .consent-actions { flex-direction: column-reverse; }
+        .consent-actions button { width: 100%; }
     }
 
     .mobile-logo {
@@ -899,8 +970,30 @@
     .register-page .register-security-note i { color: var(--register-blue); font-size: 1rem; }
     .register-page .recaptcha-wrapper { display: flex; justify-content: center; width: 100%; min-height: 58px; margin-top: .75rem !important; overflow: visible; }
     .register-page .recaptcha-wrapper .g-recaptcha { transform: scale(.88); transform-origin: top center; }
-    .register-page .register-submit { width: min(100%, 320px); align-self: center; margin-top: .35rem !important; }
+    .register-page .register-submit { width: min(100%, 320px); align-self: center; margin-top: .35rem !important; transition: width .35s ease, min-width .35s ease, height .35s ease, padding .35s ease, border-radius .35s ease, background-color .2s ease, box-shadow .2s ease, transform .15s ease; }
     .register-page .register-submit:disabled { opacity: .65; cursor: wait; }
+    .register-page .register-submit-status { display: none; align-items: center; justify-content: center; }
+    .register-page .register-submit.is-loading,
+    .register-page .register-submit.is-success { width: 46px; min-width: 46px; height: 46px; padding: 0; border-radius: 50%; gap: 0; }
+    .register-page .register-submit.is-loading .register-submit-label,
+    .register-page .register-submit.is-loading .register-submit-arrow,
+    .register-page .register-submit.is-success .register-submit-label,
+    .register-page .register-submit.is-success .register-submit-arrow { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0, 0, 0, 0); }
+    .register-page .register-submit.is-loading .register-submit-status,
+    .register-page .register-submit.is-success .register-submit-status { display: flex; }
+    .register-page .register-submit-spinner { width: 18px; height: 18px; border: 2.5px solid rgba(255, 255, 255, .35); border-top-color: #fff; border-radius: 50%; animation: register-submit-spin .65s linear infinite; }
+    .register-page .register-submit-check { display: none; font-size: 1.55rem; line-height: 1; }
+    .register-page .register-submit.is-success .register-submit-spinner { display: none; }
+    .register-page .register-submit.is-success .register-submit-check { display: block; animation: register-submit-check .35s ease; }
+    .register-page .register-submit.is-loading:disabled,
+    .register-page .register-submit.is-success:disabled { opacity: 1; cursor: wait; }
+    @keyframes register-submit-spin { to { transform: rotate(360deg); } }
+    @keyframes register-submit-check { from { transform: scale(.45); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+        .register-page .register-submit,
+        .register-page .register-submit-spinner,
+        .register-page .register-submit-check { animation: none; transition: none; }
+    }
     .register-page .register-signin-link { align-self: center; margin: .9rem 0 0; color: var(--register-blue); font-size: .82rem; font-weight: 650; text-transform: none; }
     .register-page #registerAlert { font-size: .82rem; line-height: 1.45; }
 
@@ -1284,7 +1377,20 @@
 
         function submitRegistration() {
             const submitButton = form.querySelector('button[type="submit"]');
-            const submitButtonLabel = submitButton.querySelector('span');
+
+            function setSubmitVisual(state) {
+                submitButton.classList.toggle('is-loading', state === 'loading');
+                submitButton.classList.toggle('is-success', state === 'success');
+                submitButton.disabled = state !== 'idle';
+
+                if (state === 'loading') {
+                    submitButton.setAttribute('aria-label', 'Submitting application');
+                } else if (state === 'success') {
+                    submitButton.setAttribute('aria-label', 'Application submitted');
+                } else {
+                    submitButton.removeAttribute('aria-label');
+                }
+            }
 
             const recaptchaResponse = grecaptcha.getResponse();
 
@@ -1299,9 +1405,6 @@
                 return;
             }
 
-            submitButton.disabled = true;
-            submitButtonLabel.textContent = 'Submitting...';
-
             const fileInputs = [
                 form.soa_file,
                 form.id_file,
@@ -1315,11 +1418,11 @@
                 if (!input) continue;
 
                 if (!validateFile(input, input.required)) {
-                    submitButton.disabled = false;
-                    submitButtonLabel.textContent = 'Submit application';
                     return;
                 }
             }
+
+            setSubmitVisual('loading');
 
             const formData = new FormData(form);
 
@@ -1384,6 +1487,8 @@
                 return payload;
             })
             .then(function (payload) {
+                setSubmitVisual('success');
+
                 showAlert(
                     'success',
                     payload.message || 'Registration submitted successfully.'
@@ -1393,7 +1498,7 @@
                     window.location.href =
                         payload.redirect ||
                         "{{ route('register.verify') }}";
-                }, 800);
+                }, 1100);
             })
             .catch(function (error) {
                 console.error('Registration error:', error);
@@ -1403,8 +1508,7 @@
                     error.message || 'Registration failed. Please try again.'
                 );
 
-                submitButton.disabled = false;
-                submitButtonLabel.textContent = 'Submit application';
+                setSubmitVisual('idle');
                 
                 if (typeof grecaptcha !== 'undefined') {
                     grecaptcha.reset();

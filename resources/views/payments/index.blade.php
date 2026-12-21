@@ -110,8 +110,8 @@
                         </button>
                     </div>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-striped w-100 mt-4">
+                <div class="table-responsive mt-4">
+                    <table class="table table-hover app-data-table w-100 mb-0">
                         <thead>
                             <tr>
                                 <th>#</th>

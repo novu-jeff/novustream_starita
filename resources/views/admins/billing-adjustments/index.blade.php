@@ -66,7 +66,8 @@
 
                 </div>
             </form>
-            <table class="table table-bordered">
+            <div class="table-responsive">
+            <table class="table table-hover app-data-table mb-0">
 
                 <thead>
                     <tr>
@@ -137,6 +138,7 @@
                 </tbody>
 
             </table>
+            </div>
         </div>
     </div>
 
@@ -336,7 +338,7 @@
                 </div>
 
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover table-sm">
+                    <table class="table table-hover app-data-table table-sm mb-0">
 
                         <thead class="table-light">
 
@@ -464,7 +466,7 @@
                     </label>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover">
+                    <table class="table table-hover app-data-table mb-0">
                         <thead class="table-light">
                             <tr>
                                 <th class="bill-history-selection-column d-none" style="width: 42px; min-width: 42px;"></th>

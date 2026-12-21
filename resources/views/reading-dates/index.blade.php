@@ -134,7 +134,7 @@
     </button>
 </div>
         <div class="card-body table-responsive">
-            <table class="table table-bordered">
+            <table class="table table-hover app-data-table mb-0">
                 <thead>
                     <tr>
                         <th>Zone</th>

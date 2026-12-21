@@ -18,7 +18,8 @@
                 </div>
             </div>
             <div class="inner-content mt-5 pb-5">
-                <table class="w-100 table table-bordered table-hover">
+                <div class="table-responsive">
+                <table class="w-100 table table-hover app-data-table mb-0">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -29,6 +30,7 @@
                     <tbody>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </main>
