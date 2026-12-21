@@ -636,7 +636,7 @@
                     <h6 class="mb-3" style="color:#1e3a8a;font-weight:700;">Installment Schedule</h6>
 
                     <div class="table-responsive">
-                        <table class="table table-bordered table-hover">
+                        <table class="table table-hover app-data-table mb-0">
                             <thead>
                                 <tr>
                                     <th>Month</th>
@@ -666,7 +666,7 @@
 
             <div class="modal-body">
                 <div class="table-responsive">
-                    <table class="table table-bordered table-hover table-sm">
+                    <table class="table table-hover app-data-table table-sm mb-0">
                         <thead>
                             <tr>
                                 <th>Date</th>

@@ -82,7 +82,8 @@
                         </button>
                     </div>
                 </div>
-                <table class="table table-bordered table-striped w-100 mt-4">
+                <div class="table-responsive mt-4">
+                <table class="table table-hover app-data-table w-100 mb-0">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -128,6 +129,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
                 <div class="w-100 mt-4">
                     {{ $data->links() }}
                 </div>

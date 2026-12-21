@@ -165,7 +165,7 @@
                             </div>
                             <div class="card shadow-sm">
                                 <div class="table-responsive">
-                                <table class="table table-bordered table-striped align-middle w-100 mb-0">
+                                <table class="table table-hover app-data-table align-middle w-100 mb-0">
                                     <thead>
                                         <tr>
                                             <th>Date</th>
@@ -508,7 +508,7 @@
                             </form>
                             <div class="card shadow-sm">
                                 <div class="table-responsive">
-                                    <table class="table table-bordered table-striped align-middle mb-0">
+                                    <table class="table table-hover app-data-table align-middle mb-0">
                                         <thead>
                                             <tr>
                                                 <th>Date</th>

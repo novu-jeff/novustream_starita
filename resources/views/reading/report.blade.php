@@ -84,7 +84,8 @@
                         </button>
                     </div>
                 </div>
-                <table class="w-100 table table-bordered table-hover mt-4">
+                <div class="table-responsive mt-4">
+                <table class="w-100 table table-hover app-data-table mb-0">
                     <thead>
                         <tr>
                             <th>Reference No</th>
@@ -125,6 +126,7 @@
                         @endforelse
                     </tbody>
                 </table>
+                </div>
                 <div id="pagination-wrapper" class="d-flex w-100 mt-4 justify-content-between align-items-center">
                     <div id="pagination-info" class="text-muted"></div>
                     <div id="pagination-links"></div>
@@ -380,5 +382,4 @@ $(function () {
     updateFilters();
 });
 </script>
-
 @endsection

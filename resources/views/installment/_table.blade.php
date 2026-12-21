@@ -1,5 +1,5 @@
 <div class="table-responsive">
-    <table class="table table-bordered table-striped table-hover align-middle">
+    <table class="table table-hover app-data-table align-middle mb-0">
         <thead>
             <tr>
                 <th>#</th>
