@@ -32,11 +32,32 @@ class AppServiceProvider extends ServiceProvider
             $pendingRegistrantsCount = UserAccounts::where('application_status', 'pending')->count();
             $pendingAccountLinksCount = \App\Models\ConcessionerAccountLink::where('status', 'pending')->count();
 
+            $openTicketCount = 0;
+            if (Auth::guard('admins')->check()) {
+                $openTicketCount = \App\Models\SupportTicket::where('status', 'open')->count();
+            } elseif (Auth::guard('web')->check()) {
+                $openTicketCount = \App\Models\SupportTicket::where('status', 'open')
+                    ->where('user_id', Auth::guard('web')->id())
+                    ->count();
+            }
+
             $view->with([
                 'pendingRegistrantsCount' => $pendingRegistrantsCount,
                 'pendingAccountLinksCount' => $pendingAccountLinksCount,
                 'pendingRegistrationTotal' => $pendingRegistrantsCount + $pendingAccountLinksCount,
+                'openTicketCount' => $openTicketCount,
             ]);
+        });
+
+        View::composer('account-overview.partials.portal-navigation', function ($view) {
+            $openTicketCount = 0;
+            if (Auth::guard('web')->check()) {
+                $openTicketCount = \App\Models\SupportTicket::where('status', 'open')
+                    ->where('user_id', Auth::guard('web')->id())
+                    ->count();
+            }
+
+            $view->with('openTicketCount', $openTicketCount);
         });
 
         if(Request::is('admin/*')) {

@@ -46,14 +46,20 @@
             @include('account-overview.partials.portal-navigation', ['portalAccount' => $primaryAccount])
 
             @if(!empty($visibleApprovalNotice))
-                <div class="alert alert-{{ $visibleApprovalNotice['status'] ?? 'warning' }} text-uppercase fw-medium text-center mb-3 mt-3">
-                    {{ $visibleApprovalNotice['message'] ?? 'Your application is currently in the approval stage.' }}
-                </div>
-            @endif
-            @if(!empty($visibleApprovalNotice) && $accounts->contains('application_type', 'new_connection'))
-                <div class="d-flex justify-content-center w-100">
-                    <div class="alert alert-{{ $visibleApprovalNotice['status'] ?? 'warning' }} text-uppercase fw-medium text-center mt-3 mb-4">
-                        Please provide the original documents in hard copy and submit them to the Sta. Rita Branch.
+                @php
+                    $approvalNoticeDenied = ($visibleApprovalNotice['status'] ?? 'warning') === 'danger';
+                    $approvalNoticeNeedsDocs = !$approvalNoticeDenied && $accounts->contains('application_type', 'new_connection');
+                @endphp
+                <div class="portal-approval-note{{ $approvalNoticeDenied ? ' is-denied' : '' }}" role="status">
+                    <span class="portal-approval-note-icon" aria-hidden="true">
+                        <i class="bx {{ $approvalNoticeDenied ? 'bx-error-circle' : 'bx-droplet' }}"></i>
+                    </span>
+                    <div class="portal-approval-note-copy">
+                        <strong>{{ $approvalNoticeDenied ? 'Application denied' : 'Application under review' }} <span class="portal-approval-note-badge">{{ $approvalNoticeDenied ? 'Action needed' : 'Pending' }}</span></strong>
+                        <p>{{ $visibleApprovalNotice['message'] ?? 'Your application is currently in the approval stage.' }}</p>
+                        @if($approvalNoticeNeedsDocs)
+                            <p class="portal-approval-note-docs">Please provide the original documents in hard copy and submit them to the Sta. Rita Branch.</p>
+                        @endif
                     </div>
                 </div>
             @endif
@@ -250,283 +256,144 @@
                 </div>
             </div>
             <div class="inner-content mt-5 pb-5">
-                <section class="portal-view is-active" id="portal-view-overview" data-portal-view="overview">
+                <section class="portal-view is-active portal-bento" id="portal-view-overview" data-portal-view="overview">
                     @if(!empty($serviceApplication) && empty($hideServiceApplicationContainer))
-                        <div class="card shadow border-0 p-4 mb-4">
+                        @php
+                            $isNewConcessionaire = $accounts->contains('application_type', 'new_connection');
+                            $identityDocumentLabel = $isNewConcessionaire ? '1x1 Image' : 'Valid ID';
+                            $applicationFeeStatus = strtolower((string) ($serviceApplication->application_fee_status ?? 'unpaid'));
+                            $applicationConnectionLabel = ($serviceApplication->connection_type ?? 'on_line') === 'traverse' ? 'Traverse' : 'On-line';
+                            $applicationStatusLabel = ucfirst((string) ($serviceApplication->status ?? $applicationStatus ?? 'pending'));
+                            $applicationDocuments = [
+                                [
+                                    'key' => 'valid_id',
+                                    'label' => $identityDocumentLabel,
+                                    'uploaded' => (bool) $serviceApplication->documents?->valid_id,
+                                    'missing' => 'Missing',
+                                    'view_name' => $identityDocumentLabel,
+                                ],
+                                [
+                                    'key' => 'cedula',
+                                    'label' => 'Cedula',
+                                    'uploaded' => (bool) $serviceApplication->documents?->cedula,
+                                    'missing' => 'Missing',
+                                    'view_name' => 'Cedula',
+                                ],
+                                [
+                                    'key' => 'proof_of_billing',
+                                    'label' => 'Proof of Billing',
+                                    'uploaded' => (bool) $serviceApplication->documents?->proof_of_billing,
+                                    'missing' => 'Missing',
+                                    'view_name' => 'Proof of Billing',
+                                ],
+                                [
+                                    'key' => 'authorization_letter',
+                                    'label' => 'Authorization',
+                                    'uploaded' => (bool) $serviceApplication->documents?->authorization_letter,
+                                    'missing' => 'N/A',
+                                    'view_name' => 'Authorization Letter',
+                                ],
+                            ];
+                            if (($serviceApplication->connection_type ?? 'on_line') === 'traverse') {
+                                $applicationDocuments[] = [
+                                    'key' => 'boring_permit',
+                                    'label' => 'Boring/Cutting Permit',
+                                    'uploaded' => (bool) $serviceApplication->documents?->boring_permit,
+                                    'missing' => 'Required',
+                                    'view_name' => 'Boring/Cutting Permit',
+                                ];
+                            }
+                        @endphp
+                        <div class="card shadow border-0 portal-bento-tile portal-bento-span-12 portal-application">
                             <div class="card-body">
-                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                                <div class="portal-application-head">
                                     <div>
-                                        <small class="text-uppercase fw-bold text-muted">Water Service Application</small>
-                                        <h5 class="fw-bold text-uppercase mb-0">{{ $serviceApplication->application_no }}</h5>
+                                        <small>Water Service Application</small>
+                                        <h5>{{ $serviceApplication->application_no }}</h5>
+                                        <div class="portal-application-chips">
+                                            <span class="portal-application-chip">{{ $applicationStatusLabel }}</span>
+                                            <span class="portal-application-chip">{{ $applicationConnectionLabel }}</span>
+                                            <span class="portal-application-chip {{ $applicationFeeStatus === 'paid' ? 'is-paid' : 'is-unpaid' }}">Fee {{ ucfirst($applicationFeeStatus) }}</span>
+                                        </div>
                                     </div>
-                                    <div class="d-flex flex-wrap gap-2">
-                                        @if(($applicationStatus ?? null) === 'pending')
-                                            <button type="button"
-                                                    class="btn btn-primary fw-bold text-uppercase"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#serviceApplicationModal">
-
-                                                <i class="bx bx-water"></i>
-                                                New Water Service Connection
-
-                                            </button>
-                                        @else
-                                            <button type="button"
-                                                    class="btn btn-primary fw-bold text-uppercase"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#serviceApplicationModal">
-
-                                                <i class="bx bx-water"></i>
-                                                New Water Service Connection
-
-                                            </button>
-                                        @endif
-                                        <button type="button" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.show', $serviceApplication) }}" data-document-name="Application Form" class="btn btn-primary fw-bold text-uppercase">
-                                            View Application
+                                    <div class="portal-application-actions">
+                                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#serviceApplicationModal">
+                                            <i class="bx bx-water"></i> New connection
                                         </button>
-                                        <button type="button" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.contract', $serviceApplication) }}" data-document-name="Service Contract" class="btn btn-outline-primary fw-bold text-uppercase">
-                                            View Contract
-                                        </button>
-                                        <button type="button" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.create') }}" data-document-name="Review Application Form" class="btn btn-outline-primary fw-bold text-uppercase">
-                                            Review Form
-                                        </button>
+                                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.show', $serviceApplication) }}" data-document-name="Application Form">View application</button>
+                                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.contract', $serviceApplication) }}" data-document-name="Service Contract">View contract</button>
+                                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#viewDocumentModal" data-document-url="{{ route('application.create') }}" data-document-name="Review Application Form">Review form</button>
                                     </div>
                                 </div>
 
-                                <div class="row">
-                                    <div class="col-12 col-md-6">
-                                        <table class="table table-bordered table-hover mb-0">
-                                            <tbody>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Applicant</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->applicant_name }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Contact No</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->cellphone }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Email</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $my->email }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Service Address</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->service_address }}</td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    <div class="col-12 col-md-6 mt-3 mt-md-0">
-                                        <table class="table table-bordered table-hover mb-0">
-                                            <tbody>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Application Type</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->application_type }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Connection Type</th>
-                                                    <td class="text-uppercase fw-bold text-muted">
-                                                        {{ ($serviceApplication->connection_type ?? 'on_line') === 'traverse' ? 'Traverse' : 'On-line' }}
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Application Fee</th>
-                                                    <td class="text-uppercase fw-bold text-muted">
-                                                        PHP {{ number_format((float) ($serviceApplication->application_fee_amount ?? 4000), 2) }}
-                                                        ({{ ucfirst($serviceApplication->application_fee_status ?? 'unpaid') }})
-                                                    </td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Installation Location</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->installation_location }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Property Owner</th>
-                                                    <td class="text-uppercase fw-bold text-muted">{{ $serviceApplication->property_owner }}</td>
-                                                </tr>
-                                                <tr>
-                                                    <th class="text-uppercase fw-bold text-muted">Documents</th>
-
-                                                    <td class="text-uppercase fw-bold text-muted">
-
-                                                        @php
-                                                            $isNewConcessionaire = $accounts->contains('application_type', 'new_connection');
-                                                            $identityDocumentLabel = $isNewConcessionaire ? '1x1 Image' : 'Valid ID';
-                                                        @endphp
-
-                                                        {{-- Valid ID / 1x1 Image --}}
-                                                        <div class="document-row">
-                                                            <span>
-                                                                {{ $identityDocumentLabel }}:
-                                                                {{ $serviceApplication->documents?->valid_id ? 'Uploaded' : 'Missing' }}
-                                                            </span>
-
-                                                            @if($serviceApplication->documents?->valid_id)
-                                                                <button type="button"
-                                                                    class="document-btn document-btn-view"
-                                                                    title="View {{ $identityDocumentLabel }}"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#viewDocumentModal"
-                                                                    data-document-url="{{ route('account-overview.application-document', [$serviceApplication, 'valid_id']) }}"
-                                                                    data-document-name="{{ $identityDocumentLabel }}">
-                                                                    <i class="bx bx-show"></i>
-                                                                </button>
-                                                            @endif
-
+                                <div class="portal-application-grid">
+                                    <section class="portal-application-panel">
+                                        <h6>Applicant</h6>
+                                        <dl class="portal-application-facts">
+                                            <div><dt>Name</dt><dd>{{ $serviceApplication->applicant_name }}</dd></div>
+                                            <div><dt>Contact</dt><dd>{{ $serviceApplication->cellphone }}</dd></div>
+                                            <div><dt>Email</dt><dd>{{ $my->email }}</dd></div>
+                                            <div><dt>Service address</dt><dd>{{ $serviceApplication->service_address }}</dd></div>
+                                        </dl>
+                                    </section>
+                                    <section class="portal-application-panel">
+                                        <h6>Service details</h6>
+                                        <dl class="portal-application-facts">
+                                            <div><dt>Application type</dt><dd>{{ \Illuminate\Support\Str::headline($serviceApplication->application_type) }}</dd></div>
+                                            <div><dt>Connection</dt><dd>{{ $applicationConnectionLabel }}</dd></div>
+                                            <div><dt>Application fee</dt><dd>PHP {{ number_format((float) ($serviceApplication->application_fee_amount ?? 4000), 2) }}</dd></div>
+                                            <div><dt>Installation</dt><dd>{{ $serviceApplication->installation_location }}</dd></div>
+                                            <div><dt>Property owner</dt><dd>{{ $serviceApplication->property_owner }}</dd></div>
+                                        </dl>
+                                    </section>
+                                    <section class="portal-application-panel">
+                                        <h6>Documents</h6>
+                                        <div class="portal-application-docs">
+                                            @foreach($applicationDocuments as $document)
+                                                <div class="portal-application-doc">
+                                                    <div>
+                                                        <strong>{{ $document['label'] }}</strong>
+                                                        <span class="{{ $document['uploaded'] ? 'is-ready' : 'is-missing' }}">{{ $document['uploaded'] ? 'Uploaded' : $document['missing'] }}</span>
+                                                    </div>
+                                                    <div class="portal-application-doc-actions">
+                                                        @if($document['uploaded'])
                                                             <button type="button"
-                                                                    class="document-btn document-btn-edit"
-                                                                    title="Replace {{ $identityDocumentLabel }}"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#replaceDocumentModal"
-                                                                    data-document="valid_id"
-                                                                    data-label="{{ $identityDocumentLabel }}">
-                                                                <i class="bx bx-edit"></i>
+                                                                class="document-btn document-btn-view"
+                                                                title="View {{ $document['label'] }}"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#viewDocumentModal"
+                                                                data-document-url="{{ route('account-overview.application-document', [$serviceApplication, $document['key']]) }}"
+                                                                data-document-name="{{ $document['view_name'] }}">
+                                                                <i class="bx bx-show"></i>
                                                             </button>
-                                                        </div>
-
-
-                                                        {{-- Cedula --}}
-                                                        <div class="document-row">
-                                                            <span>
-                                                                Cedula:
-                                                                {{ $serviceApplication->documents?->cedula ? 'Uploaded' : 'Missing' }}
-                                                            </span>
-
-                                                            @if($serviceApplication->documents?->cedula)
-                                                                <button type="button"
-                                                                    class="document-btn document-btn-view"
-                                                                    title="View Cedula"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#viewDocumentModal"
-                                                                    data-document-url="{{ route('account-overview.application-document', [$serviceApplication, 'cedula']) }}"
-                                                                    data-document-name="Cedula">
-                                                                    <i class="bx bx-show"></i>
-                                                                </button>
-                                                            @endif
-
-                                                            <button type="button"
-                                                                    class="document-btn document-btn-edit"
-                                                                    title="Replace Cedula"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#replaceDocumentModal"
-                                                                    data-document="cedula"
-                                                                    data-label="Cedula">
-                                                                <i class="bx bx-edit"></i>
-                                                            </button>
-                                                        </div>
-
-
-                                                        {{-- Proof of Billing --}}
-                                                        <div class="document-row">
-                                                            <span>
-                                                                Proof of Billing:
-                                                                {{ $serviceApplication->documents?->proof_of_billing ? 'Uploaded' : 'Missing' }}
-                                                            </span>
-
-                                                            @if($serviceApplication->documents?->proof_of_billing)
-                                                                <button type="button"
-                                                                    class="document-btn document-btn-view"
-                                                                    title="View Proof of Billing"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#viewDocumentModal"
-                                                                    data-document-url="{{ route('account-overview.application-document', [$serviceApplication, 'proof_of_billing']) }}"
-                                                                    data-document-name="Proof of Billing">
-                                                                    <i class="bx bx-show"></i>
-                                                                </button>
-                                                            @endif
-
-                                                            <button type="button"
-                                                                    class="document-btn document-btn-edit"
-                                                                    title="Replace Proof of Billing"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#replaceDocumentModal"
-                                                                    data-document="proof_of_billing"
-                                                                    data-label="Proof of Billing">
-                                                                <i class="bx bx-edit"></i>
-                                                            </button>
-                                                        </div>
-
-
-                                                        {{-- Authorization --}}
-                                                        <div class="document-row">
-                                                            <span>
-                                                                Authorization:
-                                                                {{ $serviceApplication->documents?->authorization_letter ? 'Uploaded' : 'N/A' }}
-                                                            </span>
-
-                                                            @if($serviceApplication->documents?->authorization_letter)
-                                                                <button type="button"
-                                                                    class="document-btn document-btn-view"
-                                                                    title="View Authorization"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#viewDocumentModal"
-                                                                    data-document-url="{{ route('account-overview.application-document', [$serviceApplication, 'authorization_letter']) }}"
-                                                                    data-document-name="Authorization Letter">
-                                                                    <i class="bx bx-show"></i>
-                                                                </button>
-                                                            @endif
-
-                                                            <button type="button"
-                                                                    class="document-btn document-btn-edit"
-                                                                    title="Replace Authorization"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#replaceDocumentModal"
-                                                                    data-document="authorization_letter"
-                                                                    data-label="Authorization">
-                                                                <i class="bx bx-edit"></i>
-                                                            </button>
-                                                        </div>
-
-                                                        {{-- Boring / Cutting Permit --}}
-                                                        @if(($serviceApplication->connection_type ?? 'on_line') === 'traverse')
-                                                            <div class="document-row">
-                                                                <span>
-                                                                    Boring/Cutting Permit:
-                                                                    {{ $serviceApplication->documents?->boring_permit ? 'Uploaded' : 'Required' }}
-                                                                </span>
-
-                                                                @if($serviceApplication->documents?->boring_permit)
-                                                                    <button type="button"
-                                                                        class="document-btn document-btn-view"
-                                                                        title="View Boring/Cutting Permit"
-                                                                        data-bs-toggle="modal"
-                                                                        data-bs-target="#viewDocumentModal"
-                                                                        data-document-url="{{ route('account-overview.application-document', [$serviceApplication, 'boring_permit']) }}"
-                                                                        data-document-name="Boring/Cutting Permit">
-                                                                        <i class="bx bx-show"></i>
-                                                                    </button>
-                                                                @endif
-
-                                                                <button type="button"
-                                                                        class="document-btn document-btn-edit"
-                                                                        title="{{ $serviceApplication->documents?->boring_permit ? 'Replace Boring/Cutting Permit' : 'Upload Boring/Cutting Permit' }}"
-                                                                        data-bs-toggle="modal"
-                                                                        data-bs-target="#replaceDocumentModal"
-                                                                        data-document="boring_permit"
-                                                                        data-label="Boring/Cutting Permit">
-                                                                    <i class="bx bx-edit"></i>
-                                                                </button>
-                                                            </div>
                                                         @endif
-
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                                        <button type="button"
+                                                                class="document-btn document-btn-edit"
+                                                                title="{{ $document['uploaded'] ? 'Replace' : 'Upload' }} {{ $document['label'] }}"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#replaceDocumentModal"
+                                                                data-document="{{ $document['key'] }}"
+                                                                data-label="{{ $document['label'] }}">
+                                                            <i class="bx bx-edit"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </section>
                                 </div>
 
                                 @if(($serviceApplication->connection_type ?? 'on_line') === 'traverse' && empty($serviceApplication->documents?->boring_permit))
-                                    <div class="alert alert-warning mt-4 mb-0">
-                                        <div class="fw-bold text-uppercase mb-1">Additional Document Required</div>
-                                        Please upload your Boring/Cutting Permit. Your Traverse application will remain pending until admin review.
+                                    <div class="alert alert-warning portal-application-alert mb-0">
+                                        <strong>Boring/Cutting Permit required.</strong>
+                                        Upload this document so the Traverse application can stay ready for admin review.
                                     </div>
                                 @endif
                             </div>
                         </div>
                     @endif
 
-                    <div class="dashboard-charts-grid w-100 mb-4">
+                    <div class="dashboard-charts-grid portal-bento-tile portal-bento-span-8 mb-0">
                         <div class="chart-card chart-card--wide w-100">
 
                             <div class="chart-card__header">
@@ -559,7 +426,7 @@
                     </div>
 
                     @if($accounts->isNotEmpty())
-                    <div class="card shadow border-0 p-4 mb-4" id="accounts">
+                    <div class="card shadow border-0 p-4 mb-4 portal-bento-tile portal-bento-span-7" id="accounts">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
                                 <small class="text-uppercase fw-bold text-muted">My Accounts</small>
@@ -577,7 +444,7 @@
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-bordered table-hover align-middle mb-0">
+                            <table class="table table-hover portal-data-table align-middle mb-0">
                                 <thead>
                                     <tr>
                                         <th>Account No.</th>
@@ -618,7 +485,7 @@
                                                 @if($canViewAccountBills)
                                                     <a href="{{ route('account-overview.bills', ['account_no' => $account->account_no, 'view' => 'unpaid']) }}"
                                                        class="btn btn-sm btn-primary text-uppercase fw-bold">
-                                                        <i class="bx bx-receipt"></i> View Bills
+                                                        <i class="bx bx-receipt"></i>
                                                     </a>
                                                 @elseif($isPending)
                                                     <span class="small text-muted">Waiting for approval</span>
@@ -662,11 +529,9 @@
                 @endphp
 
                 @if($data->accounts)
-                    <div class="row pb-5">
-                        <div class="col-12 col-md-6 mb-3">
-                            <div class="mt-1 p-3 text-uppercase fw-bold text-white fs-5 rounded-4" style="background: #32667e;">
-                                Payment Due Date:
-                                <span class="ms-2 text-decoration-underline">
+                            <div class="portal-bento-tile portal-bento-due portal-bento-span-4">
+                                <span class="portal-bento-kicker">Payment Due Date</span>
+                                <strong>
                                     @if($statement['total'] == 0)
                                         N/A
                                     @elseif($statement['total'] != 0)
@@ -674,15 +539,16 @@
                                     @else
                                         Already Paid
                                     @endif
-                                </span>
+                                </strong>
+                                <small>{{ $statement['total'] == 0 ? 'No payment scheduled' : 'Latest bill due date' }}</small>
                             </div>
-                            <div class="card shadow border-0 p-4 mt-3">
+                            <div class="card shadow border-0 p-4 portal-bento-tile portal-bento-span-5">
                                 <div class="card-body">
                                     <div class="mb-3">
                                         <div class="mb-3">
-                                            <small class="text-uppercase fw-bold text-muted">[+] Property Owner</small>
+                                            <small class="text-uppercase fw-bold text-muted">Property Owner</small>
                                         </div>
-                                        <table class="table table-bordered table-hover">
+                                        <table class="table table-hover portal-data-table portal-kv-table">
                                             <tbody>
                                                 <tr>
                                                     <th class="text-uppercase fw-bold text-muted">Account Name</th>
@@ -699,9 +565,12 @@
                                             </tbody>
                                         </table>
                                     </div>
-                                    <hr class="my-4">
+                                </div>
+                            </div>
+                            <div class="card shadow border-0 p-4 portal-bento-tile portal-bento-span-7">
+                                <div class="card-body">
                                     <div class="mb-3">
-                                        <small class="text-uppercase fw-bold text-muted">[+] Properties</small>
+                                        <small class="text-uppercase fw-bold text-muted">Properties</small>
                                     </div>
                                     <div>
                                         @php
@@ -717,7 +586,7 @@
                                                     </h2>
                                                     <div id="collapse{{$key}}" class="accordion-collapse collapse" aria-labelledby="heading{{$key}}" data-bs-parent="#accordionAccountConnection">
                                                         <div class="accordion-body">
-                                                            <table class="table table-bordered table-hover">
+                                                            <table class="table table-hover portal-data-table portal-kv-table">
                                                                 <tbody>
                                                                     <tr>
                                                                         <th class="text-uppercase fw-bold text-muted">Account No:</th>
@@ -799,9 +668,7 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="col-12 col-md-6 mb-3">
-                            <div class="card shadow border-0 p-3">
+                            <div class="card shadow border-0 p-3 portal-bento-tile portal-bento-statement portal-bento-span-5">
                                 <div class="card-body">
                                     <div class="mt-1 p-3 text-uppercase fw-bold text-white rounded-4" style="background: #32667e;">
                                         Statement of Account as of
@@ -881,8 +748,6 @@
                                     </div>
                                 </div>
                             </div>
-                        </div>
-                    </div>
                 @else
                     <div class="alert alert-primary text-uppercase fw-medium text-center">No data found, Please make sure to have a meter no. connected to this account!</div>
                 @endif
@@ -1135,6 +1000,20 @@
 body { background: radial-gradient(ellipse at 8% -8%, rgba(50, 102, 126, .14), transparent 34%), radial-gradient(ellipse at 100% 0%, rgba(142, 195, 214, .2), transparent 28%), #f3f8fb; color: #173643; font-family: "Be Vietnam Pro", sans-serif; }
 .portal-dashboard { position: relative; padding-bottom: 2.5rem; background: radial-gradient(ellipse at 6% 0%, rgba(50, 102, 126, .14), transparent 34%), radial-gradient(ellipse at 96% 12%, rgba(47, 143, 179, .12), transparent 28%), #f3f8fb; }
 .portal-dashboard > .responsive-wrapper { position: relative; z-index: 1; }
+.portal-approval-note { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0 14px; padding: 12px 14px; border: 1px solid #6eabc0; border-left: 5px solid #1f6f8b; border-radius: 12px; background: radial-gradient(circle at 100% 0%, rgba(56,160,196,.22), transparent 48%), linear-gradient(90deg, #d4eef6 0%, #e7f6fb 58%, #f3fbfd 100%); color: #123744; box-shadow: 0 8px 22px rgba(31,111,139,.16); }
+.portal-approval-note-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto; margin-top: 1px; border-radius: 50%; background: linear-gradient(145deg, #1d5568, #2f86a3); color: #fff; font-size: 18px; box-shadow: 0 0 0 4px rgba(47,134,163,.16); }
+.portal-approval-note-copy { min-width: 0; }
+.portal-approval-note-copy strong { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #123744; font-size: 14px; font-weight: 800; line-height: 1.3; }
+.portal-approval-note-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: #1f6f8b; color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.portal-approval-note-copy p { margin: 3px 0 0; color: #1f4d5e; font-size: 13px; line-height: 1.45; }
+.portal-approval-note-docs { color: #0f4558 !important; font-weight: 700; }
+.portal-approval-note.is-denied { border-color: #e3a0a7; border-left-color: #c83d4b; background: linear-gradient(90deg, #fdecee 0%, #fff7f7 100%); box-shadow: 0 8px 22px rgba(200,61,75,.12); }
+.portal-approval-note.is-denied .portal-approval-note-icon { background: #c83d4b; color: #fff; box-shadow: 0 0 0 4px rgba(200,61,75,.14); }
+.portal-approval-note.is-denied .portal-approval-note-badge { background: #c83d4b; }
+@media (max-width: 640px) {
+    .portal-approval-note { padding: 9px 10px; }
+    .portal-approval-note-copy p { font-size: 12px; }
+}
 .portal-dashboard .portal-water-scene { display: none; }
 .portal-dashboard .portal-welcome { margin-top: .25rem; border: 1px solid rgba(255,255,255,.7); border-radius: 18px; background: linear-gradient(120deg, rgba(255,255,255,.92), rgba(232,244,248,.88)); color: #173643; box-shadow: 0 16px 36px rgba(44,106,130,.1); animation: dashboard-water-enter .65s ease backwards; }
 .portal-dashboard .portal-welcome h1 { color: #173643; }
@@ -1191,13 +1070,80 @@ body { background: radial-gradient(ellipse at 8% -8%, rgba(50, 102, 126, .14), t
 .inner-content { margin-top: 22px !important; }
 .portal-view { display: none; }
 .portal-view.is-active { display: block; animation: portal-enter .2s ease-out; }
+.portal-view.is-active.portal-bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
 .portal-view[hidden] { display: none !important; }
 @keyframes portal-enter { from { opacity: .5; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.portal-bento-span-12, .portal-bento > .blinking, .portal-bento > .alert { grid-column: 1 / -1; }
+.portal-bento-span-8 { grid-column: span 8; }
+.portal-bento-span-7 { grid-column: span 7; }
+.portal-bento-span-5 { grid-column: span 5; }
+.portal-bento-span-4 { grid-column: span 4; }
+.portal-bento:not(:has(.portal-bento-due)) .portal-bento-span-8,
+.portal-bento:not(:has(#accounts)) .portal-bento-statement { grid-column: 1 / -1; }
+.portal-bento > .portal-bento-span-12 { order: 1; }
+.portal-bento > .portal-bento-span-8 { order: 2; }
+.portal-bento > .portal-bento-due { order: 3; }
+.portal-bento > .blinking { order: 4; }
+.portal-bento > #accounts { order: 5; }
+.portal-bento > .portal-bento-statement { order: 6; }
+.portal-bento > .portal-bento-span-5:not(.portal-bento-statement) { order: 7; }
+.portal-bento > .portal-bento-span-7:not(#accounts) { order: 8; }
+.portal-bento-tile { min-width: 0; margin: 0 !important; }
+.portal-bento .card.portal-bento-tile { padding: 1.05rem 1.15rem !important; }
+.portal-bento .dashboard-charts-grid { height: 100%; }
+.portal-bento .chart-card { height: 100%; }
+.portal-bento-due { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 168px; padding: 22px 22px 20px; border: 1px solid #d5e6ee; border-radius: 18px; background: linear-gradient(160deg, #ffffff 0%, #e8f4f8 100%); box-shadow: 0 10px 28px rgba(36,74,96,.06); }
+.portal-bento-kicker { color: #32667e; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.portal-bento-due strong { color: #173643; font: 800 26px/1.15 'Plus Jakarta Sans', sans-serif; }
+.portal-bento-due small { color: #5d7380; font-size: 12px; }
 .portal-view .card { overflow: hidden; border: 1px solid #e6eef3 !important; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 10px 28px rgba(36,74,96,.06) !important; }
 .portal-view .card-body { padding: 0; }
-.portal-view .table { margin-bottom: 0; }
-.portal-view .table > :not(caption) > * > * { padding: 11px 12px; border-color: #e7edf0; color: #415563; font-size: 11px; }
-.portal-view .table thead th { background: #f3f8fb; color: #32667e; font-size: 9px; text-transform: uppercase; }
+.portal-view .table, .portal-view .portal-data-table { margin-bottom: 0; border-collapse: separate; border-spacing: 0; }
+.portal-view .table > :not(caption) > * > *, .portal-view .portal-data-table > :not(caption) > * > * { padding: 12px 10px; border: 0; border-bottom: 1px solid #e6eef3; color: #415563; font-size: 12px; background: transparent; text-transform: none; }
+.portal-view .table thead th, .portal-view .portal-data-table thead th { background: #f3f8fb; color: #32667e; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid #d5e6ee; }
+.portal-view .portal-kv-table tbody th:first-child, .portal-view .portal-kv-table tbody td:first-child { width: 42%; color: #5d7380; font-weight: 600; text-align: left; }
+.portal-view .portal-kv-table tbody th:last-child, .portal-view .portal-kv-table tbody td:last-child { color: #173643; font-weight: 700; text-align: right; }
+.portal-view .portal-data-table tbody tr:last-child > * { border-bottom: 0; }
+.portal-view .portal-data-table tbody tr:hover > * { background: #f7fbfd; }
+.portal-bento-statement a > div { margin-bottom: 0 !important; padding: 12px 2px !important; border-top: 0 !important; border-bottom: 1px solid #e6eef3 !important; }
+.portal-bento .accordion-button { background: #f7fbfd; box-shadow: none; }
+.portal-bento .accordion-item { border: 0; border-bottom: 1px solid #e6eef3; }
+@media (max-width: 980px) {
+    .portal-bento-span-8, .portal-bento-span-7, .portal-bento-span-5, .portal-bento-span-4 { grid-column: 1 / -1; }
+}
+.portal-application { padding: 1rem 1.1rem !important; }
+.portal-application-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.portal-application-head small { color: #32667e; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.portal-application-head h5 { margin: 3px 0 0; color: #173643; font: 800 20px/1.2 'Plus Jakarta Sans', sans-serif; }
+.portal-application-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.portal-application-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #e8f4f8; color: #234b5b; font-size: 11px; font-weight: 700; }
+.portal-application-chip.is-paid { background: #eaf7f0; color: #267750; }
+.portal-application-chip.is-unpaid { background: #fff1f0; color: #c24545; }
+.portal-application-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.portal-application-actions .btn { min-height: 36px; padding: .4rem .8rem; border-radius: 9px; font-size: 12px; font-weight: 700; }
+.portal-application-actions .btn-primary { background: #3771c1; border-color: #3771c1; }
+.portal-application-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.05fr) minmax(0, 1.2fr); gap: 12px; }
+.portal-application-panel { min-width: 0; padding: 12px; border: 1px solid #e6eef3; border-radius: 14px; background: #f8fbfd; }
+.portal-application-panel h6 { margin: 0 0 10px; color: #32667e; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.portal-application-facts { display: grid; gap: 8px; margin: 0; }
+.portal-application-facts > div { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 8px; align-items: start; }
+.portal-application-facts dt { margin: 0; color: #5d7380; font-size: 12px; font-weight: 600; }
+.portal-application-facts dd { margin: 0; color: #173643; font-size: 13px; font-weight: 700; overflow-wrap: break-word; }
+.portal-application-docs { display: grid; gap: 8px; }
+.portal-application-doc { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid #e6eef3; border-radius: 10px; background: #fff; }
+.portal-application-doc strong { display: block; color: #173643; font-size: 12px; }
+.portal-application-doc span { font-size: 11px; font-weight: 700; }
+.portal-application-doc span.is-ready { color: #267750; }
+.portal-application-doc span.is-missing { color: #c24545; }
+.portal-application-doc-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.portal-application .document-btn { width: 30px; height: 30px; font-size: 15px; }
+.portal-application-alert { margin-top: 12px; padding: 10px 12px; font-size: 13px; }
+@media (max-width: 980px) {
+    .portal-application-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+    .portal-application-facts > div { grid-template-columns: 1fr; gap: 2px; }
+}
 .portal-view .bg-primary,.portal-view .bg-info { background: #32667e !important; }
 .portal-view .bg-danger { background: #fff1f0 !important; color: #c24545 !important; }
 .portal-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
@@ -1206,7 +1152,7 @@ body { background: radial-gradient(ellipse at 8% -8%, rgba(50, 102, 126, .14), t
 .portal-section-heading p { margin: 5px 0 0; color: #70808a; font-size: 11px; }
 .portal-text-link { color: #32667e; font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .portal-text-link:hover { color: #0a2940; text-decoration: underline; }
-.portal-bill-account { margin-bottom: 15px; overflow: hidden; border: 1px solid #e0e7eb; border-radius: 9px; background: #fff; }
+.portal-bill-account { margin-bottom: 14px; overflow: hidden; border: 1px solid #e6eef3; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 10px 28px rgba(36,74,96,.06); }
 .portal-bill-account-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #e8eef1; background: #fbfcfd; }
 .portal-bill-account-heading > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .portal-account-number { color: #0f3d5e; font: 700 12px monospace; }
@@ -1229,7 +1175,7 @@ body { background: radial-gradient(ellipse at 8% -8%, rgba(50, 102, 126, .14), t
 .portal-guide-item > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 7px; background: #e8f4f8; color: #32667e; font: 800 11px 'Plus Jakarta Sans',sans-serif; }
 .portal-guide-item h3 { margin: 13px 0 7px; color: #172b3a; font: 700 13px 'Plus Jakarta Sans',sans-serif; }
 .portal-guide-item p { margin: 0; color: #657782; font-size: 11px; line-height: 1.65; }
-.portal-ticket-panel { max-width: 760px; padding: 22px; border: 1px solid #e0e7eb; border-radius: 9px; background: #fff; }
+.portal-ticket-panel { max-width: none; padding: 22px; border: 1px solid #e6eef3; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 10px 28px rgba(36,74,96,.06); }
 .portal-ticket-form .form-label { color: #344c5a; font-size: 11px; font-weight: 700; }
 .portal-ticket-form .form-control,.portal-ticket-form .form-select { border-color: #d6e0e5; border-radius: 7px; font-size: 12px; }
 .portal-ticket-form .form-control:focus,.portal-ticket-form .form-select:focus { border-color: #32667e; box-shadow: 0 0 0 3px rgba(50,102,126,.14); }

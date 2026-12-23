@@ -72,8 +72,8 @@
                 @endif
             </div>
             @if($viewer == 'accounts')
-                <div class="inner-content mt-5 pb-5">
-                    <table class="w-100 table table-bordered table-hover">
+                <div class="inner-content mt-5 pb-5 portal-bills-panel">
+                    <table class="w-100 table table-hover portal-data-table app-data-table">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -119,7 +119,7 @@
             @endif
 
             @if($viewer == 'bills')
-                <div class="inner-content mt-5 pb-5">
+                <div class="inner-content mt-5 pb-5 portal-bills-panel">
                     <ul class="nav nav-pills mb-5" id="pills-tab" role="tablist">
                         @foreach(['unpaid' => 'Unpaid', 'paid' => 'Paid'] as $key => $label)
                             <li class="nav-item" role="presentation">
@@ -133,7 +133,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <table class="w-100 table table-bordered table-hover">
+                    <table class="w-100 table table-hover portal-data-table app-data-table">
                         <thead>
                             <tr>
                                 <th>ID</th>
@@ -512,6 +512,20 @@
             @endif
         </div>
     </main>
+    @if(in_array($viewer, ['accounts', 'bills'], true))
+    <style>
+        .portal-dashboard .portal-bills-panel { padding: 18px 18px 12px; border: 1px solid #e6eef3; border-radius: 18px; background: rgba(255,255,255,.94); box-shadow: 0 10px 28px rgba(36,74,96,.06); }
+        .portal-dashboard .portal-bills-panel .nav-pills { gap: 8px; margin-bottom: 1.1rem !important; }
+        .portal-dashboard .portal-bills-panel .nav-pills .nav-link { border: 1px solid #d5e6ee; border-radius: 999px; background: #fff; color: #32667e; font-size: 12px; font-weight: 700; }
+        .portal-dashboard .portal-bills-panel .nav-pills .nav-link.active { background: #32667e; border-color: #32667e; color: #fff; }
+        .portal-dashboard .portal-data-table, .portal-dashboard table.dataTable.portal-data-table { width: 100% !important; border-collapse: separate; border-spacing: 0; }
+        .portal-dashboard .portal-data-table > :not(caption) > * > *, .portal-dashboard table.dataTable.portal-data-table > :not(caption) > * > * { padding: 13px 12px; border: 0 !important; border-bottom: 1px solid #e6eef3 !important; color: #415563; font-size: 13px; background: transparent; box-shadow: none; }
+        .portal-dashboard .portal-data-table thead th, .portal-dashboard table.dataTable.portal-data-table thead th { background: #f3f8fb; color: #32667e; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid #d5e6ee !important; }
+        .portal-dashboard .portal-data-table tbody tr:hover > *, .portal-dashboard table.dataTable.portal-data-table tbody tr:hover > * { background: #f7fbfd; }
+        .portal-dashboard .dataTables_wrapper .dataTables_filter input, .portal-dashboard .dataTables_wrapper .dataTables_length select { border: 1px solid #d5e6ee; border-radius: 8px; }
+        .portal-dashboard .dataTables_wrapper .dataTables_info, .portal-dashboard .dataTables_wrapper .dataTables_paginate { padding-top: 12px; color: #5d7380; }
+    </style>
+    @endif
     <style>
 
         #bill * {

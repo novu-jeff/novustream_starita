@@ -121,15 +121,21 @@
 			</nav>
 			<div class="header-navigation-links d-flex gap-4">
 				@can('concessionaire')
-					<a href="{{route('client.support-ticket.create')}}">
-						Submit Ticket
+					<a href="{{route('client.support-ticket.create')}}" class="d-inline-flex align-items-center gap-2">
+						<span>Submit Ticket</span>
+						@if(($openTicketCount ?? 0) > 0)
+							<span class="badge rounded-pill bg-danger" style="min-width: 1.25rem;" aria-label="{{ $openTicketCount }} open tickets">{{ $openTicketCount }}</span>
+						@endif
 					</a>
 					<a href="{{route('profile.index', ['user_type' => 'concessionaire'])}}">
 						Profile
 					</a>
 				@elsecan('admin')
-				<a href="{{route('admin.support-ticket.create')}}">
-					Submit Ticket
+				<a href="{{route('admin.support-ticket.create')}}" class="d-inline-flex align-items-center gap-2">
+					<span>Submit Ticket</span>
+					@if(($openTicketCount ?? 0) > 0)
+						<span class="badge rounded-pill bg-danger" style="min-width: 1.25rem;" aria-label="{{ $openTicketCount }} open tickets">{{ $openTicketCount }}</span>
+					@endif
 				</a>
 				<a href="{{route('profile.index', ['user_type' => 'admin'])}}">
 					Profile

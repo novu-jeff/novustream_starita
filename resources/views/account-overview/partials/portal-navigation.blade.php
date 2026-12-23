@@ -60,7 +60,8 @@
     .portal-brand-copy strong { font: 800 17px 'Plus Jakarta Sans',sans-serif; }
     .portal-brand-copy small { margin-top: 3px; color: #32667e; font-size: 9px; font-weight: 700; text-transform: uppercase; }
     .portal-nav { display: flex; align-items: center; gap: 4px; }
-    .portal-nav-link { min-height: 40px; padding: 12px 12px; border: 0; border-radius: 7px; background: transparent; color: #536573; font-size: 11px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background .16s ease,color .16s ease; }
+    .portal-nav-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 12px 12px; border: 0; border-radius: 7px; background: transparent; color: #536573; font-size: 11px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background .16s ease,color .16s ease; }
+    .portal-nav-count { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 5px; border-radius: 999px; background: #c24545; color: #fff; font-size: 10px; font-weight: 800; line-height: 1; }
     .portal-nav-link:hover { background: #f1f5f7; color: #0a2940; }
     .portal-nav-link.is-active { background: #e8f4f8; color: #234b5b; }
     .portal-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
@@ -168,7 +169,12 @@
     </a>
     <nav class="portal-nav" aria-label="Account navigation">
         @foreach($portalNavItems as $item)
-            <a class="portal-nav-link {{ $item['active'] ? 'is-active' : '' }}" href="{{ $item['url'] }}" @if($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
+            <a class="portal-nav-link {{ $item['active'] ? 'is-active' : '' }}" href="{{ $item['url'] }}" @if($item['active']) aria-current="page" @endif>
+                <span>{{ $item['label'] }}</span>
+                @if($item['label'] === 'Submit Ticket' && ($openTicketCount ?? 0) > 0)
+                    <span class="portal-nav-count" aria-label="{{ $openTicketCount }} open tickets">{{ $openTicketCount }}</span>
+                @endif
+            </a>
         @endforeach
     </nav>
     <div class="portal-actions">
@@ -226,7 +232,11 @@
                 </div>
                 <a href="{{ route('profile.index', ['user_type' => 'concessionaire']) }}"><i class="bx bx-user-circle" aria-hidden="true"></i>Profile & Contact Settings</a>
                 <a href="{{ route('account-overview.index') }}#accounts"><i class="bx bx-link" aria-hidden="true"></i>Manage Linked Accounts</a>
-                <a href="{{ route('client.support-ticket.create') }}"><i class="bx bx-support" aria-hidden="true"></i>Help & Support Ticket</a>
+                <a href="{{ route('client.support-ticket.create') }}"><i class="bx bx-support" aria-hidden="true"></i>Help & Support Ticket
+                    @if(($openTicketCount ?? 0) > 0)
+                        <span class="portal-nav-count" aria-label="{{ $openTicketCount }} open tickets">{{ $openTicketCount }}</span>
+                    @endif
+                </a>
                 <form action="{{ route('auth.logout') }}" method="POST">@csrf<button type="submit" class="portal-signout"><i class="bx bx-log-out" aria-hidden="true"></i>Sign Out</button></form>
             </div>
         </div>
@@ -241,7 +251,12 @@
         </div>
         <div class="portal-mobile-links">
             @foreach($portalNavItems as $item)
-                <a class="portal-nav-link {{ $item['active'] ? 'is-active' : '' }}" href="{{ $item['url'] }}" @if($item['active']) aria-current="page" @endif>{{ $item['label'] }}</a>
+                <a class="portal-nav-link {{ $item['active'] ? 'is-active' : '' }}" href="{{ $item['url'] }}" @if($item['active']) aria-current="page" @endif>
+                <span>{{ $item['label'] }}</span>
+                @if($item['label'] === 'Submit Ticket' && ($openTicketCount ?? 0) > 0)
+                    <span class="portal-nav-count" aria-label="{{ $openTicketCount }} open tickets">{{ $openTicketCount }}</span>
+                @endif
+            </a>
             @endforeach
         </div>
     </div>
